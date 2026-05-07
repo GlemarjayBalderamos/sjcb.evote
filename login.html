@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SJCB E-Vote - Login</title>
+    <link rel="icon" type="image/jpeg" href="/favicon1.jpg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  </head>
+  <body>
+    <div class="login-container">
+      <div class="login-card">
+        <div class="login-header">
+          <img src="/favicon1.jpg" alt="SJCB Logo" class="login-logo" />
+          <h1>Login</h1>
+          <p>SJCB E-Vote System</p>
+        </div>
+
+        <form id="loginForm" class="login-form">
+          <div class="form-group">
+            <label for="name">Name</label>
+            <input id="name" type="text" required placeholder="Enter your Name or Admin Email" />
+          </div>
+
+          <div class="form-group">
+            <label for="idNumber">ID Number</label>
+            <input id="idNumber" type="text" required placeholder="Enter your ID Number or Password" />
+          </div>
+
+          <p id="loginStatus" class="feedback"></p>
+
+          <button type="submit" class="btn-primary login-btn">Login</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="successModal" class="modal">
+      <div class="modal-content modal-success">
+        <div class="success-icon">✓</div>
+        <h2>Login Successful!</h2>
+        <p>Redirecting to admin panel...</p>
+      </div>
+    </div>
+
+    <script>
+      const supabaseUrl = 'https://ucpwvlkjvoxjrulumcyz.supabase.co';
+      const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVjcHd2bGtqdm94anJ1bHVtY3l6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NzAxNTMxMSwiZXhwIjoyMDkyNTkxMzExfQ.Jj5jsI_aayOKU4_V1v6eyog9Ad_7BN6r1wR_ljIjPdg';
+      const dbClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+      document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const loginId = document.getElementById('name').value.trim();
+        const loginPass = document.getElementById('idNumber').value;
+        const statusEl = document.getElementById('loginStatus');
+
+        statusEl.textContent = 'Logging in...';
+        statusEl.className = 'feedback';
+
+        try {
+          // 1. Try Admin Login (assuming admins are in 'users' table using email and password)
+          const { data: adminData, error: adminError } = await dbClient
+            .from('users')
+            .select('*')
+            .eq('email', loginId);
+
+          if (!adminError && adminData && adminData.length > 0) {
+            const adminUser = adminData.find(u => u.password === loginPass);
+            if (adminUser) {
+              sessionStorage.setItem('admin_session', JSON.stringify({
+                id: adminUser.id,
+                email: adminUser.email,
+                name: adminUser.name
+              }));
+
+              document.getElementById('successModal').querySelector('h2').textContent = 'Admin Login Successful!';
+              document.getElementById('successModal').querySelector('p').textContent = 'Redirecting to results...';
+              document.getElementById('successModal').classList.add('active');
+              
+              setTimeout(() => {
+                window.location.href = '/public/pages/results.html';
+              }, 1500);
+              return;
+            }
+          }
+
+          // 2. Try Voter Login (voters in 'voters' table using name and student_id)
+          const { data: voterData, error: voterError } = await dbClient
+            .from('voters')
+            .select('*')
+            .eq('student_id', loginPass);
+
+          if (!voterError && voterData && voterData.length > 0) {
+            // Case-insensitive match for name
+            const voterUser = voterData.find(v => v.name.toLowerCase() === loginId.toLowerCase());
+            if (voterUser) {
+              sessionStorage.setItem('voter_session', JSON.stringify({
+                id: voterUser.student_id,
+                name: voterUser.name
+              }));
+
+              document.getElementById('successModal').querySelector('h2').textContent = 'Voter Login Successful!';
+              document.getElementById('successModal').querySelector('p').textContent = 'Redirecting to ballot...';
+              document.getElementById('successModal').classList.add('active');
+              
+              setTimeout(() => {
+                window.location.href = './index.html';
+              }, 1500);
+              return;
+            }
+          }
+
+          // If neither matched
+          statusEl.textContent = 'Invalid credentials. Please check your Name and ID Number.';
+          statusEl.className = 'feedback error';
+
+        } catch (err) {
+          console.error('Login exception:', err);
+          statusEl.textContent = 'Login failed: ' + err.message;
+          statusEl.className = 'feedback error';
+        }
+      });
+    </script>
+
+    <style>
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at top right, #d9e7ff 0%, #f4f7ff 36%, #eef3ff 100%);
+      }
+
+      .login-container {
+        width: 100%;
+        max-width: 400px;
+        padding: 1rem;
+      }
+
+      .login-card {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: 0 12px 28px rgba(29, 63, 126, 0.12);
+      }
+
+      .login-header {
+        text-align: center;
+        margin-bottom: 1.5rem;
+      }
+
+      .login-logo {
+        width: 70px;
+        height: 70px;
+        border-radius: 12px;
+        object-fit: cover;
+        margin-bottom: 0.5rem;
+      }
+
+      .login-header h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        color: #102340;
+      }
+
+      .login-header p {
+        margin: 0.3rem 0 0;
+        font-size: 0.85rem;
+        color: #506078;
+      }
+
+      .login-form {
+        display: grid;
+        gap: 1rem;
+      }
+
+      .form-group {
+        display: grid;
+        gap: 0.4rem;
+      }
+
+      .form-group label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #2f4d7f;
+      }
+
+      .form-group input {
+        width: 100%;
+        border: 1px solid #cfddfb;
+        border-radius: 10px;
+        padding: 0.7rem 0.9rem;
+        font-size: 0.95rem;
+      }
+
+      .form-group input:focus {
+        outline: 2px solid #7fa7ee;
+        border-color: #7fa7ee;
+      }
+
+      .login-btn {
+        margin-top: 0.5rem;
+        width: 100%;
+        padding: 0.8rem;
+      }
+
+      .login-footer {
+        text-align: center;
+        margin-top: 1.5rem;
+      }
+
+      .login-footer a {
+        color: #2b6ad3;
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+
+      .login-footer a:hover {
+        text-decoration: underline;
+      }
+
+      .modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .modal.active {
+        display: flex;
+      }
+
+      .modal-content.modal-success {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 2rem;
+        text-align: center;
+        max-width: 350px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      }
+
+      .success-icon {
+        width: 60px;
+        height: 60px;
+        background: #22c55e;
+        color: #ffffff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        margin: 0 auto 1rem;
+      }
+
+      .modal-success h2 {
+        margin: 0 0 0.5rem;
+        color: #102340;
+      }
+
+      .modal-success p {
+        margin: 0;
+        color: #506078;
+      }
+    </style>
+  </body>
+</html>

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SJCB E-Vote System - Ballot</title>
+    <link rel="icon" type="image/jpeg" href="/favicon1.jpg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+      if (!sessionStorage.getItem('voter_session')) {
+        window.location.href = './login.html';
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <template id="mainTemplate">
+      <div id="mainAppScreen" style="display: block; width: 100%;">
+      <header class="site-header">
+        <div class="header-left">
+          <img src="/favicon1.jpg" alt="SJCB Logo" class="header-logo" />
+          <div class="header-title">
+            <h1>SJCB E-Vote System</h1>
+            <p class="subtitle">College of Information and Computing Sciences</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="notification-container">
+            <button class="notification-btn" onclick="toggleNotifications()">
+              <span class="notification-icon">🔔</span>
+              <span class="notification-badge" id="notificationBadge" style="display: none;">0</span>
+            </button>
+            <div class="notification-dropdown" id="notificationDropdown">
+              <div class="notification-header">Notifications</div>
+              <div id="notificationList" class="notification-list"></div>
+            </div>
+          </div>
+          <a href="#" class="btn btn-primary" onclick="openCandidacyModal()">Apply for Candidacy</a>
+          <a href="#" class="btn btn-primary" onclick="sessionStorage.removeItem('voter_session'); window.location.href='./login.html'; return false;">Logout</a>
+        </div>
+      </header>
+
+       <main class="page">
+         <section class="status-grid">
+           <article class="status-card">
+             <h3>System Time (Manila)</h3>
+             <p id="apiTime" class="status-value">Loading...</p>
+           </article>
+           <article class="status-card">
+             <h3>Campus Weather</h3>
+             <p id="apiWeather" class="status-value">Loading...</p>
+           </article>
+           <article class="status-card">
+             <h3>PH Holiday Check</h3>
+             <p id="apiHoliday" class="status-value">Loading...</p>
+           </article>
+         </section>
+         
+         <!-- Chat Support Widget -->
+         <div id="chatWidget" class="chat-widget">
+           <div class="chat-header">
+             <h3>Support Chat</h3>
+             <button id="toggleChat" class="chat-toggle">−</button>
+           </div>
+           <div class="chat-messages" id="chatMessages">
+             <div class="chat-message bot-message">
+               Hello! How can I assist you with the voting process today?
+             </div>
+           </div>
+           <div class="chat-input">
+             <input type="text" id="chatInput" placeholder="Type your message..." />
+             <button id="sendChatBtn" class="btn-primary">Send</button>
+           </div>
+         </div>
+
+        <div class="ballot-spacer"></div>
+        <section class="grid-single">
+          <section class="card card-wide">
+            <div class="card-head">
+              <h2>Ballot</h2>
+            </div>
+
+             <form id="votingForm" class="voting-form">
+               <div class="voter-section">
+                 <div id="voterInfoDisplay" style="background: #f0f9f0; padding: 1.25rem; border-radius: 12px; margin-bottom: 1.5rem; text-align: center; border: 1px solid #d4ecd4; width: 100%; max-width: 400px;">
+                   <p style="margin: 0; font-size: 0.9rem; color: #498433; font-weight: 600;">Registered Voter</p>
+                   <h3 id="displayVoterName" style="margin: 0.75rem 0 0.25rem; color: #2d5a22; font-size: 1.3rem;"></h3>
+                   <p id="displayVoterId" style="margin: 0; font-weight: 600; color: #495057; font-size: 1rem;"></p>
+                 </div>
+                 
+                 <input id="voterName" type="hidden" />
+                 <input id="voterId" type="hidden" />
+                 
+                 <div id="otpSection" style="display: none;">
+                   <label for="otpInput">OTP Code</label>
+                   <input id="otpInput" type="text" required placeholder="Enter 6-digit OTP" maxlength="6" />
+                   <button id="sendOtpBtn" type="button" class="btn-primary" onclick="sendOtp()">Send OTP</button>
+                   <button id="verifyOtpBtn" type="button" class="btn-primary" onclick="verifyOtp()" style="margin-left: 10px;">Verify OTP</button>
+                   <span id="otpStatus" class="feedback" style="margin-left: 10px; font-size: 0.9em;"></span>
+                 </div>
+                 
+                 <div id="captchaSection" style="display: none; margin-top: 15px;">
+                   <div class="captcha-problem" id="captchaProblem"></div>
+                   <label for="captchaInput">Answer:</label>
+                   <input id="captchaInput" type="number" required placeholder="Enter answer" />
+                   <span id="captchaStatus" class="feedback" style="margin-left: 10px; font-size: 0.9em;"></span>
+                 </div>
+               </div>
+
+               <div id="ballotSection" class="ballot-section">
+                 <div id="ballotForm" class="candidate-list"></div>
+                 <button id="submitBallot" class="btn-primary submit-ballot" type="button" onclick="submitBallotClick()">Submit Ballot</button>
+               </div>
+             </form>
+          </section>
+        </section>
+      </main>
+
+      <a href="./index.html" class="fixed-back-btn">← Back to Home</a>
+
+<!-- Candidacy Application Modal -->
+      <div id="candidacyModal" class="modal">
+        <div class="modal-content modal-candidacy">
+          <h2>Apply for Candidacy</h2>
+          <form id="candidacyForm" class="candidacy-form">
+            <div class="form-group">
+              <label for="candidateName">Full Name</label>
+              <input type="text" id="candidateName" required placeholder="Enter your full name" />
+            </div>
+            <div class="form-group">
+              <label for="candidateStudentId">Student ID</label>
+              <input type="text" id="candidateStudentId" required placeholder="Enter your student ID" />
+            </div>
+            <div class="form-group">
+              <label for="candidatePosition">Position</label>
+              <select id="candidatePosition" required>
+                <option value="">Select a position</option>
+                <option value="dept-governor">Department Governor</option>
+                <option value="dept-vice-governor">Department Vice Governor</option>
+                <option value="dept-secretary">Department Secretary</option>
+                <option value="dept-treasurer">Department Treasurer</option>
+                <option value="dept-auditor">Department Auditor</option>
+                <option value="dept-pio">Department PIO</option>
+                <option value="dept-business-manager">Department Business Manager</option>
+                <option value="dept-peace-officer">Department Peace Officer</option>
+                <option value="school-president">School President</option>
+                <option value="school-vice-president">School Vice President</option>
+                <option value="school-secretary">School Secretary</option>
+                <option value="school-treasurer">School Treasurer</option>
+                <option value="school-auditor">School Auditor</option>
+                <option value="school-business-manager">School Business Manager</option>
+                <option value="school-pio">School PIO</option>
+                <option value="school-po-male">School PO (Male)</option>
+                <option value="school-po-female">School PO (Female)</option>
+                <option value="school-religious-coordinator">School Religious Coordinator</option>
+                <option value="school-socio-cultural-coordinator">School Socio-Cultural Coordinator</option>
+                <option value="school-sports-coordinator">School Sports Coordinator</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="candidatePlatform">Platform</label>
+              <textarea id="candidatePlatform" required placeholder="Describe your platform and plans" rows="4"></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="btn-secondary" onclick="closeCandidacyModal()">Cancel</button>
+              <button type="button" class="btn-primary" onclick="submitCandidacy()">Submit Application</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+<!-- Success Modal -->
+      <div id="successModal" class="modal">
+        <div class="modal-content modal-success">
+          <div class="success-icon">✓</div>
+          <h2>Vote Submitted!</h2>
+          <p>Thank you for voting.</p>
+          <button class="btn-primary" onclick="closeSuccessAndClear()">OK</button>
+        </div>
+      </div>
+
+      <!-- Message Modal (for errors/info) -->
+      <div id="messageModal" class="modal">
+        <div class="modal-content modal-message">
+          <div id="messageIcon" class="message-icon">✕</div>
+          <h2 id="messageTitle">Notice</h2>
+          <p id="messageText"></p>
+          <button id="messageOkBtn" class="btn-primary" onclick="closeMessageModal()">OK</button>
+        </div>
+      </div>
+      </div>
+    </template>
+
+    <script src="./script.js"></script>
+    <script>
+      setTimeout(() => {
+        const sessionStr = sessionStorage.getItem('voter_session');
+        if (sessionStr) {
+          try {
+            const voter = JSON.parse(sessionStr);
+            
+            const voterNameEl = document.getElementById('voterName');
+            const voterIdEl = document.getElementById('voterId');
+            if (voterNameEl) voterNameEl.value = voter.name;
+            if (voterIdEl) voterIdEl.value = voter.id;
+
+            const displayVoterName = document.getElementById('displayVoterName');
+            const displayVoterId = document.getElementById('displayVoterId');
+            if (displayVoterName) displayVoterName.textContent = voter.name;
+            if (displayVoterId) displayVoterId.textContent = voter.id;
+
+            if (typeof state !== 'undefined' && state.voters) {
+              state.voters[voter.id] = state.voters[voter.id] || { name: voter.name, hasVoted: false };
+              state.voters[voter.id].otpVerified = true;
+              localStorage.setItem('captcha_verified_' + voter.id, 'true');
+              if (typeof persistState === 'function') persistState();
+            }
+          } catch (e) {
+            console.error('Failed to parse voter session', e);
+          }
+        }
+      }, 100);
+    </script>
+  </body>
+</html>

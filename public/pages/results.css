@@ -1,0 +1,620 @@
+/* Results Page Styles */
+body {
+  min-height: 100vh;
+  background: radial-gradient(circle at top right, #d9e7ff 0%, #f4f7ff 36%, #eef3ff 100%);
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #102340;
+}
+
+/* Header */
+.results-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: linear-gradient(135deg, #2e7d32 0%, #4caf50 100%);
+  padding: 1rem 1.5rem;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(255, 111, 0, 0.2);
+  margin: 2rem;
+  max-width: calc(100% - 4rem);
+  position: sticky;
+  top: 0;
+}
+
+.results-header-bar .header-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.results-header-bar .header-logo {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #ffffff;
+}
+
+.results-header-bar .header-title h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  color: #ffffff;
+}
+
+.results-header-bar .header-title p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.results-header-bar .header-right {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.results-header-bar .user-info {
+  color: #ffffff;
+  font-size: 0.9rem;
+  margin-right: 0.5rem;
+}
+
+.results-header-bar .btn-logout {
+  background: #ffffff;
+  color: #2e7d32;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.results-header-bar .btn-logout:hover {
+  background: #fff3e0;
+}
+
+/* Page Container */
+.results-page {
+  display: grid;
+  gap: 2rem;
+  padding: 0 2rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Results Card */
+.results-container {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 12px 28px rgba(29, 63, 126, 0.12);
+}
+
+.results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e3ecff;
+}
+
+.results-header h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  color: #102340;
+}
+
+.results-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Buttons */
+.btn,
+.btn-secondary,
+.btn-danger {
+  border: none;
+  border-radius: 10px;
+  padding: 0.58rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.2s ease;
+  text-decoration: none;
+  display: inline-block;
+  font-size: 0.9rem;
+}
+
+.btn-secondary {
+  background: #e9f0ff;
+  color: #2052ad;
+}
+
+.btn-danger {
+  background: #ffebeb;
+  color: #b32929;
+}
+
+.btn-secondary:hover,
+.btn-danger:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+/* Results Grid */
+.results-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.results-position {
+  border: 1px solid #dde7fb;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.results-position h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #1c4c9f;
+}
+
+.results-candidates {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Candidate */
+.candidate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  background: #f4f8ff;
+  border-radius: 8px;
+  gap: 1rem;
+}
+
+.candidate-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.candidate-name {
+  font-weight: 600;
+  color: #102340;
+}
+
+.candidate-platform {
+  font-size: 0.8rem;
+  color: #506078;
+}
+
+.candidate-votes {
+  font-weight: 700;
+  color: #2b6ad3;
+  white-space: nowrap;
+}
+
+/* Pill */
+.pill {
+  background: #e8f1ff;
+  color: #18499e;
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+/* Audit Container */
+.audit-container {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 12px 28px rgba(29, 63, 126, 0.12);
+}
+
+.audit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.audit-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #102340;
+}
+
+.audit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.audit-list li {
+  background: #f8f9fb;
+  border: 1px solid #e3ecff;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+  color: #506078;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.audit-list li .audit-text {
+  flex: 1;
+}
+
+.audit-list li .audit-text strong {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.audit-list li .btn-view {
+  background: #4f46e5;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.audit-list li .btn-view:hover {
+  background: #4338ca;
+}
+
+#voteDetailsModal table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+}
+
+#voteDetailsModal table th,
+#voteDetailsModal table td {
+  border: 1px solid #ddd;
+  padding: 0.5rem;
+  text-align: left;
+}
+
+#voteDetailsModal table th {
+  background: #f4f8ff;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.history-table th,
+.history-table td {
+  border: 1px solid #ddd;
+  padding: 0.5rem;
+  text-align: left;
+}
+
+.history-table th {
+  background: #f4f8ff;
+}
+
+/* Responsive */
+@media (max-width: 860px) {
+  .results-header-bar {
+    margin: 1rem;
+    max-width: calc(100% - 2rem);
+  }
+
+  .results-page {
+    padding: 0 1rem 1rem;
+  }
+
+  .results-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .results-header-bar .header-left {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+/* Modal Styles */
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  overflow-y: auto;
+}
+
+.modal.active {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-content {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 700px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #e3ecff;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: #102340;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 1.8rem;
+  cursor: pointer;
+  color: #506078;
+  line-height: 1;
+}
+
+.modal-close:hover {
+  color: #102340;
+}
+
+.modal-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e3ecff;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Edit Form */
+.edit-position {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #e3ecff;
+}
+
+.edit-position:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.edit-position h3 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  color: #1c4c9f;
+}
+
+.candidate-edit-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.candidate-edit-row input,
+.candidate-edit-row textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #cfddfb;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+
+.candidate-edit-row input:focus,
+.candidate-edit-row textarea:focus {
+  outline: 2px solid #7fa7ee;
+  border-color: #7fa7ee;
+}
+
+.candidate-edit-row textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+
+.candidate-edit-row label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #506078;
+  margin-bottom: 0.25rem;
+}
+
+.btn-primary {
+  background: #2b6ad3;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 0.58rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+/* Success Modal */
+.modal-success {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 2rem;
+  text-align: center;
+  max-width: 350px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+}
+
+.success-icon {
+  width: 60px;
+  height: 60px;
+  background: #22c55e;
+  color: #ffffff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  margin: 0 auto 1rem;
+}
+
+.modal-success h2 {
+  margin: 0 0 0.5rem;
+  color: #102340;
+}
+
+.modal-success p {
+  margin: 0;
+  color: #506078;
+}
+
+/* Error Modal */
+.modal-error {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 2rem;
+  text-align: center;
+  max-width: 350px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-error h2 {
+  margin: 0 0 0.5rem;
+  color: #b32929;
+}
+
+.modal-error p {
+  margin: 0 0 1rem;
+  color: #506078;
+}
+
+.error-icon {
+  width: 60px;
+  height: 60px;
+  background: #ef4444;
+  color: #ffffff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  margin: 0 auto 1rem;
+}
+
+/* Candidacy Applications Styles */
+.candidacy-application {
+  background: #f8f9fb;
+  border: 1px solid #e3ecff;
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.application-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+  gap: 1rem;
+}
+
+.applicant-info h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+  color: #102340;
+}
+
+.applicant-info p {
+  margin: 0.15rem 0;
+  font-size: 0.9rem;
+  color: #506078;
+}
+
+.status-badge {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-approved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.application-platform {
+  margin-bottom: 0.75rem;
+}
+
+.application-platform strong {
+  color: #102340;
+}
+
+.application-platform p {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: #506078;
+  line-height: 1.5;
+}
+
+.application-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e3ecff;
+}

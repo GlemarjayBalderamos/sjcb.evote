@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SJCB E-Vote System - Live Results</title>
+    <link rel="icon" type="image/jpeg" href="../favicon1.jpg" />
+    <link rel="stylesheet" href="results.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+    <header class="results-header-bar">
+        <div class="header-left">
+            <img src="/favicon1.jpg" alt="SJCB Logo" class="header-logo" />
+            <div class="header-title">
+                <h1>Live Results</h1>
+                <p>SJCB E-Vote System - Admin Panel</p>
+            </div>
+        </div>
+        <div class="header-right">
+            <span class="user-info" id="userInfo"></span>
+            <a href="../../login.html" class="btn-logout">Logout</a>
+        </div>
+    </header>
+
+            <div class="results-page">
+        <section class="results-container">
+<div class="results-header">
+                <h2>Election Results</h2>
+                <div class="results-actions">
+                    <button id="candidacyAppsBtn" class="btn btn-secondary">Candidacy Applications</button>
+                    <button id="registerVoterBtn" class="btn btn-secondary">Register Voter</button>
+                    <button id="resultsHistoryBtn" class="btn btn-secondary">Final Results</button>
+                    <button id="editCandidates" class="btn btn-secondary">Edit Candidates</button>
+                    <button id="reset" class="btn btn-danger">Reset</button>
+                </div>
+            </div>
+            </div>
+
+            <!-- Leading Candidates Section -->
+            <div id="leadingCandidates" class="leading-candidates-section">
+                <h2>Leading Candidates</h2>
+                <div id="leadingCandidatesContent"></div>
+            </div>
+
+            <div id="resultsContent" class="results-grid"></div>
+        </section>
+
+        <section class="audit-container">
+            <div class="audit-header">
+                <h2>Audit Trail</h2>
+                <span class="pill" id="auditCount">0 records</span>
+            </div>
+            <ul id="auditList" class="audit-list"></ul>
+        </section>
+    </div>
+
+    <!-- Reset Confirmation Modal -->
+    <div id="resetConfirmModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Confirm Reset</h2>
+                <button class="modal-close" id="closeResetModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to reset all votes and voter status?</p>
+                <p style="color: #dc2626; font-size: 0.9rem;">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelReset" class="btn btn-secondary">Cancel</button>
+                <button id="confirmReset" class="btn btn-danger">Yes, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Candidates Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edit Candidates</h2>
+                <button class="modal-close" id="closeModal">&times;</button>
+            </div>
+            <div class="modal-body" id="candidatesEditForm"></div>
+            <div class="modal-footer">
+                <button id="saveCandidates" class="btn btn-primary">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Register Voter Modal -->
+    <div id="registerVoterModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Register Voter</h2>
+                <button class="modal-close" id="closeRegisterModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="regFullName" style="display: block; font-weight: bold; margin-bottom: 0.5rem; color: #333;">Full Name</label>
+                    <input type="text" id="regFullName" placeholder="Enter Full Name" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" />
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="regStudentId" style="display: block; font-weight: bold; margin-bottom: 0.5rem; color: #333;">ID Number</label>
+                    <input type="text" id="regStudentId" placeholder="Enter ID Number" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" />
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="regProgram" style="display: block; font-weight: bold; margin-bottom: 0.5rem; color: #333;">Program</label>
+                    <select id="regProgram" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; background-color: white;">
+                        <option value="" disabled selected>Select Program</option>
+                        <option value="BSIT">BSIT</option>
+                        <option value="BSTM">BSTM</option>
+                        <option value="BSBA">BSBA</option>
+                        <option value="BEED">BEED</option>
+                        <option value="BSCRIM">BSCRIM</option>
+                        <option value="BSSW">BSSW</option>
+                        <option value="BSPSYC">BSPSYC</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="regYear" style="display: block; font-weight: bold; margin-bottom: 0.5rem; color: #333;">Year</label>
+                    <select id="regYear" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; background-color: white;">
+                        <option value="" disabled selected>Select Year</option>
+                        <option value="1st Year">1st Year</option>
+                        <option value="2nd Year">2nd Year</option>
+                        <option value="3rd Year">3rd Year</option>
+                        <option value="4th Year">4th Year</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="regEmail" style="display: block; font-weight: bold; margin-bottom: 0.5rem; color: #333;">Email</label>
+                    <input type="email" id="regEmail" placeholder="Enter Email" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" />
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="regCpNumber" style="display: block; font-weight: bold; margin-bottom: 0.5rem; color: #333;">CP Number</label>
+                    <input type="text" id="regCpNumber" placeholder="Enter Contact Number" style="width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" />
+                </div>
+                <div id="regStatus" style="color: #dc2626; font-size: 0.9rem; margin-top: 0.5rem; min-height: 1.2em;"></div>
+            </div>
+            <div class="modal-footer">
+                <button id="submitRegistration" class="btn btn-primary">Register</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results History Modal -->
+    <div id="resultsHistoryModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>Final Results</h2>
+                <button class="modal-close" id="closeHistoryModal">&times;</button>
+            </div>
+            <div class="modal-body" id="resultsHistoryContent">
+                <p>Loading...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Candidacy Applications Modal -->
+    <div id="candidacyAppsModal" class="modal">
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">
+                <h2>Candidacy Applications</h2>
+                <button class="modal-close" id="closeCandidacyModal">&times;</button>
+            </div>
+            <div class="modal-body" id="candidacyAppsContent">
+                <p>Loading...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="successModal" class="modal">
+        <div class="modal-content modal-success">
+            <div class="success-icon">✓</div>
+            <h2 id="successTitle">Success!</h2>
+            <p id="successMessage">Operation completed successfully.</p>
+        </div>
+    </div>
+
+    <!-- Error Modal -->
+    <div id="errorModal" class="modal">
+        <div class="modal-content modal-error">
+            <div class="error-icon">✕</div>
+            <h2 id="errorTitle">Error</h2>
+            <p id="errorMessage"></p>
+            <button id="errorOkBtn" class="btn-primary" onclick="closeErrorModal()">OK</button>
+        </div>
+    </div>
+
+    <script>
+        const session = JSON.parse(sessionStorage.getItem('admin_session'));
+        if (!session) {
+            window.location.href = '../../login.html';
+        }
+
+        document.getElementById('userInfo').textContent = session.name || session.email;
+
+        const STORAGE_KEYS = { votes: 'evote_school_votes', voters: 'evote_school_voters', logs: 'evote_school_logs' };
+
+        const supabaseUrl = 'https://ucpwvlkjvoxjrulumcyz.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVjcHd2bGtqdm94anJ1bHVtY3l6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NzAxNTMxMSwiZXhwIjoyMDkyNTkxMzExfQ.Jj5jsI_aayOKU4_V1v6eyog9Ad_7BN6r1wR_ljIjPdg';
+        const dbClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        let ELECTION_POSITIONS = [];
+
+        function loadJSON(key, fallback) {
+            try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; }
+        }
+
+        const savedVotes = {};
+        const voters = {};
+        let logs = [];
+
+        const totalVotes = 0;
+
+        async function loadAuditLogsFromDb() {
+             try {
+                 console.log('Loading audit logs from DB...');
+                 const { data, error } = await dbClient.from('audit_logs').select('*').order('id', { ascending: false });
+                 console.log('Audit logs:', data, 'error:', error);
+                 if (error) {
+                     console.error('Failed to load audit logs from DB:', error);
+                     return;
+                 }
+                 logs = data || [];
+                 renderAudit();
+             } catch (err) {
+                 console.error('DB load audit logs error:', err);
+             }
+         }
+
+        // Function to load and display leading candidates
+        async function loadLeadingCandidates() {
+            try {
+                console.log('Loading leading candidates...');
+                const { data, error } = await dbClient
+                    .from('votes')
+                    .select('candidate_id, candidate_name, role')
+                    .order('candidate_id');
+                
+                if (error) {
+                    console.error('Failed to load votes for leading candidates:', error);
+                    return;
+                }
+                
+                if (data && data.length > 0) {
+                    // Count votes per candidate
+                    const voteCounts = {};
+                    data.forEach(vote => {
+                        const key = `${vote.candidate_id}-${vote.role}`;
+                        voteCounts[key] = (voteCounts[key] || 0) + 1;
+                    });
+                    
+                    // Get leading candidate per role
+                    const leadingByRole = {};
+                    data.forEach(vote => {
+                        const key = `${vote.candidate_id}-${vote.role}`;
+                        if (!leadingByRole[vote.role] || 
+                            voteCounts[key] > voteCounts[`${leadingByRole[vote.role].candidate_id}-${vote.role}`]) {
+                            leadingByRole[vote.role] = {
+                                candidate_id: vote.candidate_id,
+                                candidate_name: vote.candidate_name,
+                                vote_count: voteCounts[key]
+                            };
+                        }
+                    });
+                    
+                    // Display leading candidates
+                    const container = document.getElementById('leadingCandidatesContent');
+                    container.innerHTML = Object.values(leadingByRole).map(leader => `
+                        <div class="leading-candidate">
+                            <span class="candidate-name">${leader.candidate_name}</span>
+                            <span class="vote-count">${leader.vote_count} votes</span>
+                        </div>
+                    `).join('');
+                } else {
+                    document.getElementById('leadingCandidatesContent').innerHTML = '<p>No votes recorded yet.</p>';
+                }
+            } catch (err) {
+                console.error('Error loading leading candidates:', err);
+            }
+        }
+
+        async function loadVotesFromDb() {
+            try {
+                console.log('Loading votes from DB...');
+                const { data, error } = await dbClient.from('votes').select('*');
+                console.log('Votes data:', data, 'error:', error);
+                if (error) {
+                    console.error('Failed to load votes from DB:', error);
+                    return;
+                }
+                if (data && data.length > 0) {
+                    const voterIds = [...new Set(data.map(row => row.student_id))];
+                    const countEl = document.getElementById('voterCount');
+                    if (countEl) countEl.textContent = `${voterIds.length} voted`;
+
+                    const voteCounts = {};
+                    data.forEach(row => {
+                        voteCounts[row.candidate_id] = (voteCounts[row.candidate_id] || 0) + 1;
+                    });
+                    console.log('Vote counts:', voteCounts);
+                    
+                    Object.assign(savedVotes, voteCounts);
+                    console.log('Saved votes after merge:', savedVotes);
+                    renderResults();
+                } else {
+                    console.log('No votes in DB');
+                }
+            } catch (err) {
+                console.error('DB load error:', err);
+            }
+        }
+
+        async function initData() {
+             console.log('Initializing data...');
+             
+             // Step 1: Load candidates
+             await loadCandidatesFromDb();
+             console.log('Candidates loaded, ELECTION_POSITIONS:', ELECTION_POSITIONS);
+             
+             // Step 2: Load votes
+             await loadVotesFromDb();
+             console.log('Votes loaded');
+             
+             // Step 3: Load audit logs
+             await loadAuditLogsFromDb();
+             console.log('Audit logs loaded');
+             
+             // Step 4: Load leading candidates
+             await loadLeadingCandidates();
+             console.log('Leading candidates loaded');
+         }
+
+        initData();
+
+        const positionOrder = {
+            'dept-governor': 1,
+            'dept-vice-governor': 2,
+            'dept-secretary': 3,
+            'dept-treasurer': 4,
+            'dept-auditor': 5,
+            'dept-pio': 6,
+            'dept-business-manager': 7,
+            'dept-peace-officer': 8,
+            'school-president': 9,
+            'school-vice-president': 10,
+            'school-secretary': 11,
+            'school-treasurer': 12,
+            'school-auditor': 13,
+            'school-business-manager': 14,
+            'school-pio': 15,
+            'school-po-male': 16,
+            'school-po-female': 17,
+            'school-religious-coordinator': 18,
+            'school-socio-cultural-coordinator': 19,
+            'school-sports-coordinator': 20
+        };
+
+        const positionLabels = {
+            'dept-governor': 'Department Governor',
+            'dept-vice-governor': 'Department Vice Governor',
+            'dept-secretary': 'Department Secretary',
+            'dept-treasurer': 'Department Treasurer',
+            'dept-auditor': 'Department Auditor',
+            'dept-pio': 'Department Public Information Officer (PIO)',
+            'dept-business-manager': 'Department Business Manager',
+            'dept-peace-officer': 'Department Peace Officer',
+            'school-president': 'School President',
+            'school-vice-president': 'School Vice President',
+            'school-secretary': 'School Secretary',
+            'school-treasurer': 'School Treasurer',
+            'school-auditor': 'School Auditor',
+            'school-business-manager': 'School Business Manager',
+            'school-pio': 'School PIO',
+            'school-po-male': 'School PO (Male)',
+            'school-po-female': 'School PO (Female)',
+            'school-religious-coordinator': 'School Religious Coordinator',
+            'school-socio-cultural-coordinator': 'School Socio-Cultural Coordinator',
+            'school-sports-coordinator': 'School Sports Coordinator'
+        };
+
+        async function loadCandidatesFromDb() {
+            try {
+                const { data, error } = await dbClient
+                    .from('candidates')
+                    .select('*');
+
+                if (error) {
+                    console.error('Failed to load candidates from DB:', error);
+                    return;
+                }
+
+                if (data && data.length > 0) {
+                    const positionMap = {};
+                    
+                    data.forEach(row => {
+                        const roleId = row.role_id;
+                        if (!positionMap[roleId]) {
+                            positionMap[roleId] = {
+                                id: roleId,
+                                label: positionLabels[roleId] || row.role || roleId,
+                                order: positionOrder[roleId] || 999,
+                                candidates: []
+                            };
+                        }
+                        positionMap[roleId].candidates.push({
+                            id: row.id,
+                            name: row.name,
+                            platform: row.platform
+                        });
+                    });
+
+                    ELECTION_POSITIONS = Object.values(positionMap).sort((a, b) => a.order - b.order);
+                    renderResults();
+                }
+            } catch (err) {
+                console.error('DB load candidates error:', err);
+            }
+        }
+
+        loadCandidatesFromDb();
+
+        function renderResults() {
+            const container = document.getElementById('resultsContent');
+            container.innerHTML = ELECTION_POSITIONS.map(position => {
+                const positionCandidates = position.candidates.map(c => ({
+                    ...c,
+                    votes: savedVotes[c.id] || 0,
+                    role: position.label
+                }));
+                const positionVotes = positionCandidates.reduce((sum, c) => sum + c.votes, 0);
+                const sorted = positionCandidates.slice().sort((a, b) => b.votes - a.votes);
+
+                const items = sorted.map(c => {
+                    const percent = positionVotes === 0 ? 0 : Math.round((c.votes / positionVotes) * 100);
+                    return `
+                        <div class="candidate">
+                            <div class="candidate-info">
+                                <span class="candidate-name">${c.name}</span>
+                                <span class="candidate-platform">${c.platform || ''}</span>
+                            </div>
+                            <span class="candidate-votes">${c.votes} votes (${percent}%)</span>
+                        </div>
+                    `;
+                }).join('');
+
+                return `<div class="results-position"><h3>${position.label}</h3><div class="results-candidates">${items}</div></div>`;
+            }).join('');
+        }
+
+        function renderAudit() {
+            const list = document.getElementById('auditList');
+            const countEl = document.getElementById('auditCount');
+            list.innerHTML = logs.length ? logs.map((log, idx) => {
+                const text = log.timestamp + ' - ' + log.message;
+                const hasDetails = log.vote_details && log.vote_details.length > 0;
+                return `<li>
+                    <span class="audit-text">${text}</span>
+                    ${hasDetails ? `<button class="btn-view" onclick="showVoteDetails(${idx})">View</button>` : ''}
+                </li>`;
+            }).join('') : '<li>No audit records yet.</li>';
+            if (countEl) countEl.textContent = `${logs.length} records`;
+        }
+
+        function showVoteDetails(idx) {
+            const log = logs[idx];
+            if (!log || !log.vote_details) return;
+            
+            const detailsHtml = log.vote_details.map(v => 
+                `<tr><td>${v.role}</td><td>${v.candidate_name}</td></tr>`
+            ).join('');
+
+            const voterName = log.voter_name || log.voter_id || 'N/A';
+            
+            const modalHtml = `<div id="voteDetailsModal" class="modal active" onclick="if(event.target.id==='voteDetailsModal')event.target.classList.remove('active')">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3>Voting Details</h3>
+                        <button class="modal-close" onclick="document.getElementById('voteDetailsModal').classList.remove('active')">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <p><strong>Voter:</strong> ${voterName} (${log.voter_id})</p>
+                        <table><thead><tr><th>Position</th><th>Candidate</th></tr></thead><tbody>${detailsHtml}</tbody></table>
+                    </div>
+                </div>
+            </div>`;
+            
+            const existing = document.getElementById('voteDetailsModal');
+            if (existing) existing.remove();
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+
+        function exportCsv() {
+            const rows = [['Role', 'Candidate', 'Votes']];
+            ELECTION_POSITIONS.forEach(position => {
+                position.candidates.forEach(c => {
+                    rows.push([position.label, c.name, String(savedVotes[c.id] || 0)]);
+                });
+            });
+            const csv = rows.map(row => row.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'evote-school-results.csv';
+            link.click();
+        }
+
+        function resetVotes() {
+            document.getElementById('resetConfirmModal').classList.add('active');
+        }
+
+        function confirmReset() {
+            document.getElementById('resetConfirmModal').classList.remove('active');
+            
+            const confirmResetDb = async () => {
+                try {
+                    const { error: deleteError } = await dbClient.from('votes').delete().neq('id', 0);
+                    if (deleteError) {
+                        console.error('Failed to delete votes:', deleteError);
+                        showErrorModal('Reset Failed', 'Could not delete votes from database.');
+                        return;
+                    }
+                    
+                    const timestamp = new Date().toISOString();
+                    await dbClient.from('audit_logs').insert({
+                        timestamp,
+                        message: 'Election data reset by <strong>Administrator</strong>',
+                        voter_id: 'admin',
+                        vote_details: []
+                    });
+                    
+                    showSuccessModal('Reset Complete', 'All votes have been cleared.');
+                    window.location.reload();
+                } catch (err) {
+                    console.error('Reset error:', err);
+                    showErrorModal('Reset Failed', err.message);
+                }
+            };
+            
+            confirmResetDb();
+        }
+
+        document.getElementById('resetConfirmModal').querySelector('.modal-close').addEventListener('click', () => {
+            document.getElementById('resetConfirmModal').classList.remove('active');
+        });
+        document.getElementById('cancelReset').addEventListener('click', () => {
+            document.getElementById('resetConfirmModal').classList.remove('active');
+        });
+        document.getElementById('confirmReset').addEventListener('click', confirmReset);
+
+        document.getElementById('resetConfirmModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('resetConfirmModal')) {
+                document.getElementById('resetConfirmModal').classList.remove('active');
+            }
+        });
+
+        // Edit Candidates Modal
+        const editModal = document.getElementById('editModal');
+        
+        function openEditModal() {
+            const formContainer = document.getElementById('candidatesEditForm');
+            formContainer.innerHTML = ELECTION_POSITIONS.map(position => `
+                <div class="edit-position" data-role-id="${position.id}">
+                    <h3>${position.label}</h3>
+                    ${position.candidates.map((candidate, idx) => `
+                        <div class="candidate-edit-row">
+                            <div>
+                                <label>Candidate ${idx + 1} Name</label>
+                                <input type="text" data-candidate-id="${candidate.id}" data-field="name" value="${candidate.name}" />
+                            </div>
+                            <div>
+                                <label>Candidate ${idx + 1} Platform</label>
+                                <textarea data-candidate-id="${candidate.id}" data-field="platform">${candidate.platform || ''}</textarea>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `).join('');
+            editModal.classList.add('active');
+        }
+
+        function closeEditModal() {
+            editModal.classList.remove('active');
+        }
+
+        function showSuccessModal(title, message) {
+            document.getElementById('successTitle').textContent = title;
+            document.getElementById('successMessage').textContent = message;
+            document.getElementById('successModal').classList.add('active');
+            setTimeout(() => {
+                document.getElementById('successModal').classList.remove('active');
+            }, 2000);
+        }
+
+        function showErrorModal(title, message) {
+            document.getElementById('errorTitle').textContent = title;
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorModal').classList.add('active');
+        }
+
+        function closeErrorModal() {
+            document.getElementById('errorModal').classList.remove('active');
+        }
+
+        async function saveCandidates() {
+            const inputs = document.querySelectorAll('#candidatesEditForm input, #candidatesEditForm textarea');
+            const updates = {};
+            
+            inputs.forEach(input => {
+                const candidateId = input.dataset.candidateId;
+                const field = input.dataset.field;
+                if (!updates[candidateId]) {
+                    updates[candidateId] = {};
+                }
+                updates[candidateId][field] = input.value;
+            });
+
+            try {
+                for (const [candidateId, data] of Object.entries(updates)) {
+                    const { error } = await dbClient
+                        .from('candidates')
+                        .update({ name: data.name, platform: data.platform })
+                        .eq('id', candidateId);
+
+                    if (error) {
+                        console.error('Error updating candidate:', error);
+                        showErrorModal('Update Failed', 'Failed to update some candidates. Please try again.');
+                        return;
+                    }
+                }
+
+                // Update local ELECTION_POSITIONS
+                ELECTION_POSITIONS.forEach(position => {
+                    position.candidates.forEach(candidate => {
+                        if (updates[candidate.id]) {
+                            candidate.name = updates[candidate.id].name;
+                            candidate.platform = updates[candidate.id].platform;
+                        }
+                    });
+                });
+
+                showSuccessModal('Candidates Updated!', 'Changes have been saved successfully.');
+                closeEditModal();
+                renderResults();
+            } catch (err) {
+                console.error('Save error:', err);
+                showErrorModal('Save Failed', 'Failed to save changes. Please try again.');
+            }
+        }
+
+        document.getElementById('editCandidates').addEventListener('click', openEditModal);
+        document.getElementById('closeModal').addEventListener('click', closeEditModal);
+        document.getElementById('saveCandidates').addEventListener('click', saveCandidates);
+        
+        editModal.addEventListener('click', (e) => {
+            if (e.target === editModal) closeEditModal();
+        });
+
+        document.getElementById('reset').addEventListener('click', resetVotes);
+
+        // Results History
+        function openResultsHistory() {
+            const content = document.getElementById('resultsHistoryContent');
+            if (savedVotes && Object.keys(savedVotes).length > 0) {
+                let html = '<table class="history-table"><thead><tr><th>Position</th><th>Candidate</th><th>Votes</th></tr></thead><tbody>';
+                ELECTION_POSITIONS.forEach(position => {
+                    position.candidates.forEach(candidate => {
+                        const votes = savedVotes[candidate.id] || 0;
+                        html += `<tr><td>${position.label}</td><td>${candidate.name}</td><td>${votes}</td></tr>`;
+                    });
+                });
+                html += '</tbody></table>';
+                content.innerHTML = html;
+            } else {
+                content.innerHTML = '<p>No votes recorded yet.</p>';
+            }
+            document.getElementById('resultsHistoryModal').classList.add('active');
+        }
+
+        document.getElementById('resultsHistoryBtn').addEventListener('click', openResultsHistory);
+        document.getElementById('closeHistoryModal').addEventListener('click', () => {
+            document.getElementById('resultsHistoryModal').classList.remove('active');
+        });
+        document.getElementById('resultsHistoryModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('resultsHistoryModal')) {
+                document.getElementById('resultsHistoryModal').classList.remove('active');
+            }
+        });
+
+        // Register Voter Logic
+        const registerVoterModal = document.getElementById('registerVoterModal');
+        
+        document.getElementById('registerVoterBtn').addEventListener('click', () => {
+            document.getElementById('regFullName').value = '';
+            document.getElementById('regStudentId').value = '';
+            document.getElementById('regProgram').value = '';
+            document.getElementById('regYear').value = '';
+            document.getElementById('regEmail').value = '';
+            document.getElementById('regCpNumber').value = '';
+            document.getElementById('regStatus').textContent = '';
+            registerVoterModal.classList.add('active');
+        });
+
+        document.getElementById('closeRegisterModal').addEventListener('click', () => {
+            registerVoterModal.classList.remove('active');
+        });
+
+        registerVoterModal.addEventListener('click', (e) => {
+            if (e.target === registerVoterModal) registerVoterModal.classList.remove('active');
+        });
+
+        document.getElementById('submitRegistration').addEventListener('click', async () => {
+            const fullName = document.getElementById('regFullName').value.trim();
+            const studentId = document.getElementById('regStudentId').value.trim().toUpperCase();
+            const program = document.getElementById('regProgram').value.trim();
+            const year = document.getElementById('regYear').value.trim();
+            const email = document.getElementById('regEmail').value.trim();
+            const cpNumber = document.getElementById('regCpNumber').value.trim();
+            const statusEl = document.getElementById('regStatus');
+            const btn = document.getElementById('submitRegistration');
+
+            if (!fullName || !studentId || !program || !year || !email || !cpNumber) {
+                statusEl.textContent = 'Please fill in all fields.';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Registering...';
+            statusEl.textContent = '';
+
+            try {
+                const { data, error } = await dbClient.from('voters').insert([{
+                    name: fullName,
+                    student_id: studentId,
+                    program: program,
+                    year: year,
+                    email: email,
+                    cp_number: cpNumber,
+                    has_voted: false
+                }]);
+
+                if (error && error.code !== '23505') { 
+                    statusEl.textContent = 'Error: ' + error.message;
+                } else if (error && error.code === '23505') {
+                    statusEl.textContent = 'Voter already exists.';
+                } else {
+                    showSuccessModal('Voter Registered', `${fullName} has been registered successfully.`);
+                    registerVoterModal.classList.remove('active');
+                }
+            } catch (err) {
+                console.error(err);
+                statusEl.textContent = 'An unexpected error occurred.';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Register';
+            }
+        });
+
+        // Candidacy Applications
+        const candidacyAppsModal = document.getElementById('candidacyAppsModal');
+        let candidacyApplications = [];
+
+        async function loadCandidacyApplications() {
+            try {
+                const { data, error } = await dbClient
+                    .from('candidacy_applications')
+                    .select('*')
+                    .order('submitted_at', { ascending: false });
+
+                if (error) {
+                    console.error('Failed to load applications:', error);
+                    candidacyApplications = [];
+                } else {
+                    candidacyApplications = data || [];
+                }
+
+                renderCandidacyApplications();
+            } catch (err) {
+                console.error('Load applications error:', err);
+                candidacyApplications = [];
+                renderCandidacyApplications();
+            }
+        }
+
+        function renderCandidacyApplications() {
+            const container = document.getElementById('candidacyAppsContent');
+
+            if (candidacyApplications.length === 0) {
+                container.innerHTML = '<p>No applications found.</p>';
+                return;
+            }
+
+            container.innerHTML = candidacyApplications.map(app => {
+                const statusClass = app.status === 'approved' ? 'status-approved' :
+                    app.status === 'rejected' ? 'status-rejected' : 'status-pending';
+                const statusText = app.status.charAt(0).toUpperCase() + app.status.slice(1);
+
+                return `
+                    <div class="candidacy-application">
+                        <div class="application-header">
+                            <div class="applicant-info">
+                                <h4>${app.name}</h4>
+                                <p class="applicant-id">Student ID: ${app.student_id}</p>
+                                <p class="applicant-role">Position: ${app.role}</p>
+                            </div>
+                            <span class="status-badge ${statusClass}">${statusText}</span>
+                        </div>
+                        <div class="application-platform">
+                            <strong>Platform:</strong>
+                            <p>${app.platform}</p>
+                        </div>
+                        ${app.status === 'pending' ? `
+                            <div class="application-actions">
+                                <button class="btn btn-primary" onclick="acceptApplication('${app.id}')">Accept</button>
+                                <button class="btn btn-danger" onclick="rejectApplication('${app.id}')">Reject</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function acceptApplication(id) {
+            try {
+                const app = candidacyApplications.find(a => a.id === id);
+                if (!app) return;
+
+                const { error: updateError } = await dbClient
+                    .from('candidacy_applications')
+                    .update({ status: 'approved' })
+                    .eq('id', id);
+
+                if (updateError) {
+                    showErrorModal('Error', 'Failed to update application.');
+                    return;
+                }
+
+                const { error: insertError } = await dbClient
+                    .from('candidates')
+                    .insert([{
+                        name: app.name,
+                        role: app.role,
+                        role_id: app.role_id,
+                        platform: app.platform
+                    }]);
+
+                if (insertError && insertError.code !== '23505') {
+                    console.error('Error adding candidate:', insertError);
+                }
+
+                showSuccessModal('Application Approved', 'Candidate has been added.');
+                loadCandidacyApplications();
+                await loadCandidatesFromDb();
+                renderResults();
+            } catch (err) {
+                console.error('Accept error:', err);
+                showErrorModal('Error', 'An unexpected error occurred.');
+            }
+        }
+
+        async function rejectApplication(id) {
+            try {
+                const { error } = await dbClient
+                    .from('candidacy_applications')
+                    .update({ status: 'rejected' })
+                    .eq('id', id);
+
+                if (error) {
+                    showErrorModal('Error', 'Failed to update application.');
+                    return;
+                }
+
+                showSuccessModal('Application Rejected', 'Application has been rejected.');
+                loadCandidacyApplications();
+            } catch (err) {
+                console.error('Reject error:', err);
+                showErrorModal('Error', 'An unexpected error occurred.');
+            }
+        }
+
+        function openCandidacyAppsModal() {
+            loadCandidacyApplications();
+            candidacyAppsModal.classList.add('active');
+        }
+
+        function closeCandidacyAppsModal() {
+            candidacyAppsModal.classList.remove('active');
+        }
+
+        document.getElementById('candidacyAppsBtn').addEventListener('click', openCandidacyAppsModal);
+        document.getElementById('closeCandidacyModal').addEventListener('click', closeCandidacyAppsModal);
+        candidacyAppsModal.addEventListener('click', (e) => {
+            if (e.target === candidacyAppsModal) closeCandidacyAppsModal();
+        });
+
+        renderResults();
+        renderAudit();
+    </script>
+</body>
+
+</html>
