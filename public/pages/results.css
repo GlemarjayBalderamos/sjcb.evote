@@ -8,20 +8,73 @@ body {
 }
 
 /* Header */
-.results-header-bar {
+.site-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 1rem;
-  background: linear-gradient(135deg, #2e7d32 0%, #4caf50 100%);
+  background: #498433;
   padding: 1rem 1.5rem;
   border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(255, 111, 0, 0.2);
-  margin: 2rem;
-  max-width: calc(100% - 4rem);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  margin: 2rem 0;
   position: sticky;
   top: 0;
+  z-index: 999;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.header-logo {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #ffffff;
+}
+
+.header-title h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  color: #ffffff;
+}
+
+.header-title p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.header-right {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.header-right .user-info {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.9);
+  margin-right: 0.5rem;
+}
+
+.header-right .btn-primary {
+  border: 2px solid #ffffff;
+  background: transparent;
+  color: #ffffff;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.header-right .btn-primary:hover {
+  background: #ffffff;
+  color: #498433;
 }
 
 .results-header-bar .header-left {

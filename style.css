@@ -19,7 +19,7 @@ body {
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 1rem 2rem;
+  padding: 0 2rem;
 }
 
 .page {
@@ -37,7 +37,7 @@ body {
   padding: 1rem 1.5rem;
   border-radius: 16px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  margin-bottom: 2rem;
+  margin: 2rem 0;
   position: sticky;
   top: 0;
   z-index: 999;
@@ -466,6 +466,11 @@ h2 {
 .chat-widget.collapsed {
    height: 50px;
    overflow: hidden;
+ }
+
+.chat-widget.collapsed .chat-messages,
+.chat-widget.collapsed .chat-input {
+   display: none;
  }
 
 .chat-widget .chat-header {

@@ -99,15 +99,8 @@
                    <button id="sendOtpBtn" type="button" class="btn-primary" onclick="sendOtp()">Send OTP</button>
                    <button id="verifyOtpBtn" type="button" class="btn-primary" onclick="verifyOtp()" style="margin-left: 10px;">Verify OTP</button>
                    <span id="otpStatus" class="feedback" style="margin-left: 10px; font-size: 0.9em;"></span>
-                 </div>
-                 
-                 <div id="captchaSection" style="display: none; margin-top: 15px;">
-                   <div class="captcha-problem" id="captchaProblem"></div>
-                   <label for="captchaInput">Answer:</label>
-                   <input id="captchaInput" type="number" required placeholder="Enter answer" />
-                   <span id="captchaStatus" class="feedback" style="margin-left: 10px; font-size: 0.9em;"></span>
-                 </div>
-               </div>
+                  </div>
+                </div>
 
                <div id="ballotSection" class="ballot-section">
                  <div id="ballotForm" class="candidate-list"></div>
@@ -214,7 +207,7 @@
             if (typeof state !== 'undefined' && state.voters) {
               state.voters[voter.id] = state.voters[voter.id] || { name: voter.name, hasVoted: false };
               state.voters[voter.id].otpVerified = true;
-              localStorage.setItem('captcha_verified_' + voter.id, 'true');
+                  // OTP verified successfully
               if (typeof persistState === 'function') persistState();
             }
           } catch (e) {

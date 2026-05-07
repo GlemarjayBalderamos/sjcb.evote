@@ -41,6 +41,13 @@ window.clearVoterData = function() {
 
 app.appendChild(mainTemplate.content.cloneNode(true));
 
+// Initialize API data after template is loaded
+setTimeout(() => {
+  updateManilaTime();
+  fetchWeather();
+  checkPhilippineHoliday();
+}, 0);
+
 function getRefs() {
   return {
     ballotForm: document.getElementById('ballotForm'),
@@ -59,6 +66,28 @@ function getRefs() {
     apiWeather: document.getElementById('apiWeather'),
     apiHoliday: document.getElementById('apiHoliday')
   };
+}
+
+function showModalMessage(message, isError) {
+  const existingModal = document.getElementById('messageModal');
+  if (existingModal) existingModal.remove();
+
+  const modalHtml = `<div id="messageModal" class="modal active" onclick="if(event.target.id==='messageModal')event.target.classList.remove('active')">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>${isError ? 'Error' : 'Success'}</h3>
+        <button class="modal-close" onclick="document.getElementById('messageModal').classList.remove('active')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>${message}</p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="document.getElementById('messageModal').classList.remove('active')">OK</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.body.insertAdjacentHTML('beforeend', modalHtml);
 }
 
 const refs = getRefs();
@@ -247,19 +276,13 @@ function verifyVoter(name, voterId) {
     if (state.voters[voterId].hasVoted) {
       updateVoterStatus(`Voter ${name} already voted. Ballot is locked.`, true);
       document.getElementById('otpSection').style.display = 'none';
-      document.getElementById('captchaSection').style.display = 'none';
     } else {
       // Show OTP section for unverified voters
       document.getElementById('otpSection').style.display = 'block';
       if (state.voters[voterId].otpVerified) {
-        // OTP verified, show CAPTCHA
-        document.getElementById('captchaSection').style.display = 'block';
-        updateVoterStatus(`Voter ${name} OTP verified. Please complete CAPTCHA to proceed.`, false);
-        // Generate new CAPTCHA
-        generateCaptcha();
+        updateVoterStatus(`Voter ${name} OTP verified. You may now vote.`, false);
       } else {
         updateVoterStatus(`Voter ${name} found. Please verify OTP sent to your email.`, false);
-        document.getElementById('captchaSection').style.display = 'none';
       }
     }
    renderCandidates();
@@ -300,14 +323,6 @@ async function castVote() {
       return;
     }
     
-    // Check if CAPTCHA has been completed (simplified check)
-    // In a real implementation, we would store CAPTCHA verification state
-    const captchaVerified = localStorage.getItem(`captcha_verified_${voterId}`) === 'true';
-    if (!captchaVerified) {
-      showModalMessage('Please complete CAPTCHA verification before voting.', true);
-      return;
-    }
-    
     if (voter.hasVoted) {
       showModalMessage('You have already voted!', true);
       return;
@@ -327,9 +342,6 @@ async function castVote() {
     });
     
     state.voters[voterId] = { name, hasVoted: true, otpVerified: true };
-    
-    // Clear CAPTCHA verification state after voting
-    localStorage.removeItem(`captcha_verified_${voterId}`);
    
    const successModal = document.getElementById('successModal');
    if (successModal) {
@@ -452,11 +464,12 @@ async function syncVotesToDb(voterName, voterId) {
          const insertResult = await dbClient.from('audit_logs').insert(auditEntry);
          console.log('InsertResult:', insertResult, 'success:', !insertResult.error);
          
-         if (insertResult.error) {
-           console.error('Insert error:', insertResult.error.message);
-         } else {
-           console.log('Audit saved!');
-         }
+          if (insertResult.error) {
+            console.error('Insert error:', insertResult.error.message);
+          } else {
+            console.log('Audit saved!');
+            addAudit(`Vote cast by ${voterName} (${voterId})`, voteDetails);
+          }
        } catch (err) {
          console.error('Audit catch:', err);
        }
@@ -602,6 +615,14 @@ async function loadCandidatesFromDb() {
       'school-sports-coordinator': 'School Sports Coordinator'
     };
 
+    // Get voter's program from session
+    const sessionStr = sessionStorage.getItem('voter_session');
+    let voterProgram = null;
+    if (sessionStr) {
+      const voter = JSON.parse(sessionStr);
+      voterProgram = voter.program;
+    }
+
     const { data, error } = await dbClient
       .from('candidates')
       .select('*');
@@ -617,6 +638,11 @@ async function loadCandidatesFromDb() {
       const positionMap = {};
       
       data.forEach(row => {
+        // Only show dept candidates matching voter's program, always show school positions
+        if (row.role_id && row.role_id.startsWith('dept-') && voterProgram && row.program !== voterProgram) {
+          return; // Skip dept candidates not in voter's program
+        }
+
         const roleId = row.role_id;
         if (!positionMap[roleId]) {
           positionMap[roleId] = {
@@ -655,778 +681,174 @@ async function loadCandidatesFromDb() {
       localStorage.removeItem(STORAGE_KEYS.votes);
       localStorage.removeItem(STORAGE_KEYS.voters);
       localStorage.removeItem(STORAGE_KEYS.logs);
-      ELECTION_POSITIONS = [];
-      state.candidates = [];
-      state.ballotSelection = {};
-      renderCandidates();
+      location.reload();
     }
-  } catch (err) {
+   } catch (err) {
     console.error('DB load candidates error:', err);
   }
 }
 
-function exportCsv() {
-  const rows = [['Role', 'Candidate', 'Votes']];
-  state.candidates.forEach((candidate) => {
-    rows.push([candidate.role, candidate.name, String(candidate.votes)]);
-  });
-
-  const csv = rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'evote-school-results.csv';
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function getLocalManilaTime() {
-  const formatter = new Intl.DateTimeFormat('en-PH', {
-    timeZone: 'Asia/Manila',
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  });
-  return formatter.format(new Date());
-}
-
-async function fetchManilaTimeText() {
-  try {
-    const response = await fetch('https://timeapi.io/api/Time/current/zone?timeZone=Asia/Manila');
-    if (!response.ok) throw new Error('timeapi failed');
-    const data = await response.json();
-    if (!data.dateTime) throw new Error('invalid timeapi payload');
-    return new Date(data.dateTime).toLocaleString('en-PH');
-  } catch (error) {
-    return getLocalManilaTime();
-  }
-}
-
-async function loadApiStatus() {
-  if (refs.apiTime) refs.apiTime.textContent = 'Loading...';
-  if (refs.apiWeather) refs.apiWeather.textContent = 'Loading...';
-  if (refs.apiHoliday) refs.apiHoliday.textContent = 'Loading...';
-
-  try {
-    const timeText = await fetchManilaTimeText();
-    if (refs.apiTime) refs.apiTime.textContent = timeText;
-  } catch (error) {
-    if (refs.apiTime) refs.apiTime.textContent = getLocalManilaTime();
-  }
-
-  try {
-    const weatherApi = 'https://api.open-meteo.com/v1/forecast?latitude=17.8553&longitude=121.8614&current=temperature_2m,weather_code&timezone=Asia%2FManila';
-    const weatherResponse = await fetch(weatherApi);
-    const weatherData = await weatherResponse.json();
-    const temperature = weatherData?.current?.temperature_2m;
-    if (refs.apiWeather) refs.apiWeather.textContent = temperature === undefined ? 'Unavailable' : `${temperature} C`;
-  } catch (error) {
-    if (refs.apiWeather) refs.apiWeather.textContent = 'Unavailable';
-  }
-
-  try {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    const todayStr = `${year}-${month}-${day}`;
-    
-    const holidayResponse = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/PH`);
-    const holidays = await holidayResponse.json();
-    const todayHoliday = holidays.find((holiday) => holiday.date === todayStr);
-    
-    if (todayHoliday) {
-      if (refs.apiHoliday) refs.apiHoliday.textContent = `${todayHoliday.name} (${todayStr})`;
-    } else {
-      if (refs.apiHoliday) refs.apiHoliday.textContent = `No holiday today (${todayStr})`;
-    }
-  } catch (error) {
-    if (refs.apiHoliday) refs.apiHoliday.textContent = 'Unavailable';
-  }
-}
-
-function showModalMessage(text, isError) {
-   const modal = document.getElementById('messageModal');
-   const title = document.getElementById('messageTitle');
-   const icon = document.getElementById('messageIcon');
-   const textEl = document.getElementById('messageText');
-
-   if (!modal || !title || !icon || !textEl) {
-     console.warn('Message modal elements not found, falling back to alert');
-     alert(isError ? 'Error: ' + text : text);
-     return;
-   }
-
-   textEl.textContent = text;
-   title.textContent = isError ? 'Error' : 'Notice';
-   icon.textContent = isError ? '✕' : 'ℹ';
-   icon.className = 'message-icon ' + (isError ? 'error' : 'info');
-   modal.classList.add('active');
- }
-
-// OTP Functions
-function sendOtp() {
-   const voterNameEl = document.getElementById('voterName');
-   const voterIdEl = document.getElementById('voterId');
-   
-   if (!voterNameEl || !voterIdEl) {
-     showModalMessage('Please enter your name and student ID first.', true);
-     return;
-   }
-   
-   const name = voterNameEl.value.trim();
-   const voterId = voterIdEl.value.trim().toUpperCase();
-   
-   if (!name || !voterId) {
-     showModalMessage('Please enter your name and student ID.', true);
-     return;
-   }
-   
-   // In a real application, this would send an actual OTP via email/SMS
-   // For this implementation, we'll simulate it
-   const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-   
-   // Store OTP in localStorage for verification (in real app, this would be server-side)
-   localStorage.setItem(`otp_${voterId}`, otpCode);
-   
-   // Show OTP code for demo purposes (in real app, this would be hidden)
-   showModalMessage(`OTP Sent! Your OTP code is: ${otpCode}`, false);
-   
-   // Update UI
-   const sendOtpBtn = document.getElementById('sendOtpBtn');
-   if (sendOtpBtn) {
-     sendOtpBtn.textContent = 'Resend OTP';
-     sendOtpBtn.style.backgroundColor = '#ff9800';
-   }
-   
-   // Focus on OTP input
-   document.getElementById('otpInput').focus();
- }
-
- function verifyOtp() {
-   const voterIdEl = document.getElementById('voterId');
-   const otpInputEl = document.getElementById('otpInput');
-   
-   if (!voterIdEl || !otpInputEl) {
-     showModalMessage('Error accessing form elements.', true);
-     return;
-   }
-   
-   const voterId = voterIdEl.value.trim().toUpperCase();
-   const otpCode = otpInputEl.value.trim();
-   
-   if (!voterId) {
-     showModalMessage('Please enter your student ID.', true);
-     return;
-   }
-   
-   if (!otpCode) {
-     showModalMessage('Please enter the OTP code.', true);
-     return;
-   }
-   
-   // Get stored OTP
-   const storedOtp = localStorage.getItem(`otp_${voterId}`);
-   
-   if (!storedOtp) {
-     showModalMessage('No OTP found for this voter ID. Please request a new OTP.', true);
-     return;
-   }
-   
-    if (otpCode === storedOtp) {
-      // OTP verified successfully
-      state.voters[voterId] = state.voters[voterId] || { name: voterIdEl.previousElementSibling.value, hasVoted: false };
-      state.voters[voterId].otpVerified = true;
-      persistState();
-      
-      // Update UI
-      updateVoterStatus(`Voter ${state.voters[voterId].name} OTP verified. Please complete CAPTCHA to proceed.`, false);
-      document.getElementById('otpSection').style.display = 'none';
-      document.getElementById('captchaSection').style.display = 'block';
-      
-      showModalMessage('OTP Verified Successfully! Please complete CAPTCHA.', false);
-      
-      // Clear OTP input
-      otpInputEl.value = '';
-      
-      // Generate new CAPTCHA
-      generateCaptcha();
-    } else {
-      showModalMessage('Invalid OTP code. Please try again.', true);
-    }
- }
-
-function closeMessageModal() {
-  const modal = document.getElementById('messageModal');
-  if (modal) modal.classList.remove('active');
-}
-
-document.addEventListener('change', (event) => {
-   const target = event.target;
-   if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
-   state.ballotSelection[target.name] = target.value;
-   updatePositionsLeft();
- });
-
-// OTP Event Listeners
-document.addEventListener('click', (event) => {
-   if (event.target.id === 'sendOtpBtn') {
-     event.preventDefault();
-     sendOtp();
-   }
-   
-   if (event.target.id === 'verifyOtpBtn') {
-     event.preventDefault();
-     verifyOtp();
-   }
-   
-   if (event.target.id === 'verifyCaptchaBtn') {
-     event.preventDefault();
-     verifyCaptcha();
-   }
-   
-   if (event.target.id === 'toggleChat') {
-     event.preventDefault();
-     toggleChat();
-   }
-   
-   if (event.target.id === 'sendChatBtn') {
-     event.preventDefault();
-     sendChatMessage();
-   }
-});
-
 // Chat Support Functions
 function toggleChat() {
    const chatWidget = document.getElementById('chatWidget');
-   const chatMessages = document.getElementById('chatMessages');
-   const toggleBtn = document.getElementById('toggleChat');
-   
-   if (chatWidget.classList.contains('collapsed')) {
-     chatWidget.classList.remove('collapsed');
-     toggleBtn.textContent = '−';
-     // Focus on input when opening
-     setTimeout(() => {
-       document.getElementById('chatInput').focus();
-     }, 100);
-   } else {
-     chatWidget.classList.add('collapsed');
-     toggleBtn.textContent = '+';
+   if (chatWidget) {
+     chatWidget.classList.toggle('collapsed');
+     const toggleBtn = document.getElementById('toggleChat');
+     if (toggleBtn) {
+       toggleBtn.textContent = chatWidget.classList.contains('collapsed') ? '+' : '−';
+     }
    }
- }
+}
 
- function sendChatMessage() {
-   const chatInput = document.getElementById('chatInput');
-   const chatMessages = document.getElementById('chatMessages');
-   
-   if (!chatInput || !chatMessages) return;
-   
-   const message = chatInput.value.trim();
+function sendChatMessage() {
+   const input = document.getElementById('chatInput');
+   if (!input) return;
+
+   const message = input.value.trim();
    if (!message) return;
-   
+
+   const chatMessages = document.getElementById('chatMessages');
+   if (!chatMessages) return;
+
    // Add user message
-   const userMessageDiv = document.createElement('div');
-   userMessageDiv.className = 'chat-message user-message';
-   userMessageDiv.textContent = message;
-   chatMessages.appendChild(userMessageDiv);
-   
-   // Clear input
-   chatInput.value = '';
-   
-   // Scroll to bottom
-   chatMessages.scrollTop = chatMessages.scrollHeight;
-   
-   // Simulate bot response after a short delay
+   const userDiv = document.createElement('div');
+   userDiv.className = 'chat-message user-message';
+   userDiv.textContent = message;
+   chatMessages.appendChild(userDiv);
+
+   input.value = '';
+
+   // Simulate bot response
    setTimeout(() => {
-     const botMessageDiv = document.createElement('div');
-     botMessageDiv.className = 'chat-message bot-message';
-     
-     // Simple predefined responses
+     const botDiv = document.createElement('div');
+     botDiv.className = 'chat-message bot-message';
+
      const responses = [
        "I'm here to help! For voting assistance, please make sure you've entered your name and student ID.",
        "If you're having trouble with OTP verification, please check that you've entered the correct 6-digit code.",
-       "For CAPTCHA assistance, simply solve the math problem shown and enter your answer.",
        "Your vote is important! Make sure to select one candidate for each position before submitting.",
-       "If you need further assistance, please contact the election administrator at vote@cics.edu",
-       "Remember to verify your identity with OTP and complete the CAPTCHA before voting.",
-       "Thank you for participating in the CICS E-Vote System!"
+       "If you need further assistance, please contact the election administrator at vote@cics.edu"
      ];
-     
+
      const randomResponse = responses[Math.floor(Math.random() * responses.length)];
-     botMessageDiv.textContent = randomResponse;
-     chatMessages.appendChild(botMessageDiv);
-     
-     // Scroll to bottom
+     botDiv.textContent = randomResponse;
+     chatMessages.appendChild(botDiv);
      chatMessages.scrollTop = chatMessages.scrollHeight;
-   }, 1000 );
- }
-
-// Initialize chat widget state
-function initChatWidget() {
-   const chatWidget = document.getElementById('chatWidget');
-   if (chatWidget) {
-     // Start collapsed
-     chatWidget.classList.add('collapsed');
-     const toggleBtn = document.getElementById('toggleChat');
-     if (toggleBtn) {
-       toggleBtn.textContent = '+';
-     }
-   }
- }
-
-// CAPTCHA Functions
-function generateCaptcha() {
-   // Generate simple math CAPTCHA
-   const num1 = Math.floor(Math.random() * 10);
-   const num2 = Math.floor(Math.random() * 10);
-   const operation = Math.random() > 0.5 ? '+' : '-';
-   
-   let problem, answer;
-   if (operation === '+') {
-     problem = `${num1} + ${num2}`;
-     answer = num1 + num2;
-   } else {
-     // Ensure positive result for subtraction
-     if (num1 < num2) {
-       [num1, num2] = [num2, num1];
-     }
-     problem = `${num1} - ${num2}`;
-     answer = num1 - num2;
-   }
-   
-   // Store answer in localStorage for verification
-   localStorage.setItem('captcha_answer', answer.toString());
-   
-   // Display problem
-   document.getElementById('captchaProblem').textContent = problem;
-   
-   return answer;
+   }, 1000);
 }
 
-function verifyCaptcha() {
-   const captchaInput = document.getElementById('captchaInput');
-   const captchaStatus = document.getElementById('captchaStatus');
-   
-   if (!captchaInput) {
-     showModalMessage('Error accessing CAPTCHA input.', true);
-     return;
-   }
-   
-   const userAnswer = captchaInput.value.trim();
-   const storedAnswer = localStorage.getItem('captcha_answer');
-   
-   if (!userAnswer) {
-     captchaStatus.textContent = 'Please enter your answer.';
-     captchaStatus.className = 'feedback error';
-     return;
-   }
-   
-   if (!storedAnswer) {
-     captchaStatus.textContent = 'CAPTCHA expired. Please refresh the page.';
-     captchaStatus.className = 'feedback error';
-     return;
-   }
-   
-   if (parseInt(userAnswer, 10) === parseInt(storedAnswer, 10)) {
-     // CAPTCHA verified successfully
-     captchaStatus.textContent = 'CAPTCHA verified!';
-     captchaStatus.className = 'feedback';
-     
-     // Store verification state
-     const voterId = document.getElementById('voterId').value.trim().toUpperCase();
-     localStorage.setItem(`captcha_verified_${voterId}`, 'true');
-     
-     // Hide CAPTCHA section and show success
-     setTimeout(() => {
-       document.getElementById('captchaSection').style.display = 'none';
-       captchaInput.value = '';
-       
-       // Enable submit button if OTP is also verified
-       const voter = state.voters[voterId];
-       if (voter && voter.otpVerified) {
-         updateVoterStatus(`Voter ${voter.name} verified. Select one candidate per role, then submit ballot.`, false);
-       }
-     }, 1500);
-     
-     showModalMessage('CAPTCHA Verified Successfully!', false);
-   } else {
-     captchaStatus.textContent = 'Incorrect answer. Please try again.';
-     captchaStatus.className = 'feedback error';
-     
-     // Generate new CAPTCHA
-     generateCaptcha();
-   }
-}
+function exportCsv() {
+  const headers = ['Position', 'Candidate Name', 'Votes', 'Platform'];
+  const rows = state.candidates.map(c => [c.role, c.name, c.votes, c.platform]);
 
-// Update the verifyVoter function to show CAPTCHA after OTP verification
-
-function clearAllVotes() {
-  localStorage.removeItem(STORAGE_KEYS.votes);
-  localStorage.removeItem(STORAGE_KEYS.voters);
-  localStorage.removeItem(STORAGE_KEYS.logs);
-  location.reload();
-}
-
-function submitBallotClick() {
-  console.log('Button clicked via onclick!');
-  castVote();
-}
-
-refs.resetVotes?.addEventListener('click', () => {
-  const shouldReset = window.confirm('Reset all votes and voter status?');
-  if (!shouldReset) return;
-
-  state.candidates.forEach((candidate) => {
-    candidate.votes = 0;
+  let csvContent = headers.join(',') + '\n';
+  rows.forEach(row => {
+    csvContent += row.map(field => `"${String(field).replace(/"/g, '""')}"`).join(',') + '\n';
   });
-  Object.keys(state.voters).forEach((voterId) => {
-    state.voters[voterId].hasVoted = false;
-  });
-  state.ballotSelection = {};
-  addAudit('Election data reset by <strong>Administrator</strong>', null);
-  persistState();
-  renderResults();
-  renderCandidates();
-  updateVoterStatus('Election data was reset.', false);
-});
 
-refs.exportCsv?.addEventListener('click', exportCsv);
-
-renderAudit();
-loadApiStatus();
-loadCandidatesFromDb();
-loadVotesFromDb();
-initChatWidget();
-
-renderCandidates();
-
-window.registerNewVoter = async function() {
-  const fullName = document.getElementById('regFullName').value.trim();
-  const studentId = document.getElementById('regStudentId').value.trim().toUpperCase();
-  const regStatus = document.getElementById('regStatus');
-  const btn = document.querySelector('#registrationForm button');
-  
-  if (!fullName || !studentId) {
-    regStatus.textContent = 'Please fill in all fields.';
-    return;
-  }
-  
-  btn.disabled = true;
-  btn.textContent = 'Registering...';
-  regStatus.textContent = '';
-  
-  try {
-    // Save to db
-    const { data, error } = await dbClient.from('voters').insert([{
-      name: fullName,
-      student_id: studentId,
-      has_voted: false
-    }]);
-    
-    if (error && error.code !== '23505') { 
-       console.error('Registration error:', error);
-       regStatus.textContent = 'Error registering: ' + error.message;
-       btn.disabled = false;
-       btn.textContent = 'Proceed to Ballot';
-       return;
-    }
-    
-    // Auto fill hidden inputs for castVote
-    const voterNameEl = document.getElementById('voterName');
-    const voterIdEl = document.getElementById('voterId');
-    if (voterNameEl) voterNameEl.value = fullName;
-    if (voterIdEl) voterIdEl.value = studentId;
-
-    // Display voter info
-    const displayVoterName = document.getElementById('displayVoterName');
-    const displayVoterId = document.getElementById('displayVoterId');
-    if (displayVoterName) displayVoterName.textContent = fullName;
-    if (displayVoterId) displayVoterId.textContent = studentId;
-
-    // Set voter state to bypass OTP/CAPTCHA
-    state.voters[studentId] = state.voters[studentId] || { name: fullName, hasVoted: false };
-    state.voters[studentId].otpVerified = true;
-    localStorage.setItem(`captcha_verified_${studentId}`, 'true');
-    persistState();
-    
-    // Switch screens
-    document.getElementById('registrationScreen').style.display = 'none';
-    document.getElementById('mainAppScreen').style.display = 'block';
-    
-  } catch (err) {
-    console.error(err);
-    regStatus.textContent = 'An unexpected error occurred.';
-    btn.disabled = false;
-    btn.textContent = 'Proceed to Ballot';
-  }
-};
-
-function openCandidacyModal() {
-  const modal = document.getElementById('candidacyModal');
-  if (modal) {
-    modal.classList.add('active');
-  }
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `election_results_${new Date().toISOString().slice(0,10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
-function closeCandidacyModal() {
-  const modal = document.getElementById('candidacyModal');
-  if (modal) {
-    modal.classList.remove('active');
-  }
-}
+// API Functions for index.html
+function updateManilaTime() {
+  const timeEl = document.getElementById('apiTime');
+  if (!timeEl) return;
 
-async function submitCandidacy() {
-  const candidateNameEl = document.getElementById('candidateName');
-  const candidateStudentIdEl = document.getElementById('candidateStudentId');
-  const candidatePositionEl = document.getElementById('candidatePosition');
-  const candidatePlatformEl = document.getElementById('candidatePlatform');
-  
-  const name = candidateNameEl.value.trim();
-  const studentId = candidateStudentIdEl.value.trim().toUpperCase();
-  const positionId = candidatePositionEl.value;
-  const platform = candidatePlatformEl.value.trim();
-  
-  if (!name || !studentId || !positionId || !platform) {
-    showModalMessage('Please fill in all fields.', true);
-    return;
-  }
-  
-  try {
-    const positionLabels = {
-      'dept-governor': 'Department Governor',
-      'dept-vice-governor': 'Department Vice Governor',
-      'dept-secretary': 'Department Secretary',
-      'dept-treasurer': 'Department Treasurer',
-      'dept-auditor': 'Department Auditor',
-      'dept-pio': 'Department Public Information Officer (PIO)',
-      'dept-business-manager': 'Department Business Manager',
-      'dept-peace-officer': 'Department Peace Officer',
-      'school-president': 'School President',
-      'school-vice-president': 'School Vice President',
-      'school-secretary': 'School Secretary',
-      'school-treasurer': 'School Treasurer',
-      'school-auditor': 'School Auditor',
-      'school-business-manager': 'School Business Manager',
-      'school-pio': 'School PIO',
-      'school-po-male': 'School PO (Male)',
-      'school-po-female': 'School PO (Female)',
-      'school-religious-coordinator': 'School Religious Coordinator',
-      'school-socio-cultural-coordinator': 'School Socio-Cultural Coordinator',
-      'school-sports-coordinator': 'School Sports Coordinator'
-    };
-    
-    const { data, error } = await dbClient.from('candidacy_applications').insert([{
-      name: name,
-      student_id: studentId,
-      role_id: positionId,
-      role: positionLabels[positionId] || positionId,
-      platform: platform,
-      status: 'pending',
-      submitted_at: new Date().toISOString()
-    }]);
-    
-    if (error) {
-      console.error('Candidacy application error:', error);
-      showModalMessage('Failed to submit application: ' + error.message, true);
-      return;
-    }
-    
-    showModalMessage('Candidacy application submitted successfully! We will review your application soon.', false);
-    closeCandidacyModal();
-    
-    candidateNameEl.value = '';
-    candidateStudentIdEl.value = '';
-    candidatePositionEl.value = '';
-    candidatePlatformEl.value = '';
-    
-    loadNotifications();
-    
-  } catch (err) {
-    console.error('Candidacy submission error:', err);
-    showModalMessage('An unexpected error occurred. Please try again.', true);
-  }
-}
-
-function toggleNotifications() {
-  const dropdown = document.getElementById('notificationDropdown');
-  if (dropdown) {
-    dropdown.classList.toggle('active');
-  }
-}
-
-function getReadNotificationsKey() {
-  const sessionStr = sessionStorage.getItem('voter_session');
-  if (!sessionStr) return 'notifications_read';
-  const voter = JSON.parse(sessionStr);
-  return `notifications_read_${voter.id}`;
-}
-
-function getReadNotifications() {
-  const key = getReadNotificationsKey();
-  try {
-    return JSON.parse(localStorage.getItem(key)) || {};
-  } catch {
-    return {};
-  }
-}
-
-function markNotificationRead(notificationId) {
-  const key = getReadNotificationsKey();
-  const read = getReadNotifications();
-  read[notificationId] = true;
-  localStorage.setItem(key, JSON.stringify(read));
-}
-
-async function loadNotifications() {
-  try {
-    const sessionStr = sessionStorage.getItem('voter_session');
-    if (!sessionStr) return;
-    
-    const voter = JSON.parse(sessionStr);
-    const studentId = voter.id;
-    const readNotifications = getReadNotifications();
-
-    const notifications = [];
-
-    // Check if user has voted
-    const { data: votesData, error: votesError } = await dbClient
-      .from('votes')
-      .select('voted_at')
-      .eq('student_id', studentId)
-      .limit(1);
-
-    if (!votesError && votesData && votesData.length > 0) {
-      const id = `vote-${studentId}`;
-      notifications.push({
-        id,
-        type: 'vote',
-        title: 'Ballot Submitted',
-        message: 'Your ballot has been successfully submitted.',
-        timestamp: votesData[0].voted_at,
-        read: !!readNotifications[id]
-      });
-    }
-
-    // Check candidacy applications
-    const { data: appsData, error: appsError } = await dbClient
-      .from('candidacy_applications')
-      .select('*')
-      .eq('student_id', studentId)
-      .order('submitted_at', { ascending: false });
-
-    if (!appsError && appsData) {
-      appsData.forEach(app => {
-        let title = '', message = '';
-        if (app.status === 'pending') {
-          title = 'Application Pending';
-          message = `Your application for ${app.role} is under review.`;
-        } else if (app.status === 'approved') {
-          title = 'Application Approved';
-          message = `Congratulations! Your application for ${app.role} has been approved.`;
-        } else if (app.status === 'rejected') {
-          title = 'Application Rejected';
-          message = `Your application for ${app.role} has been rejected.`;
-        }
-        
-        notifications.push({
-          id: app.id,
-          type: 'candidacy',
-          title,
-          message,
-          status: app.status,
-          timestamp: app.submitted_at,
-          read: !!readNotifications[app.id]
-        });
-      });
-    }
-
-    renderNotifications(notifications);
-  } catch (err) {
-    console.error('Load notifications error:', err);
-  }
-}
-
-function renderNotifications(notifications) {
-  const list = document.getElementById('notificationList');
-  const badge = document.getElementById('notificationBadge');
-
-  if (notifications.length === 0) {
-    list.innerHTML = '<div class="notification-empty">No notifications</div>';
-    if (badge) badge.style.display = 'none';
-    return;
-  }
-
-  const unreadCount = notifications.filter(n => !n.read).length;
-  
-  if (badge) {
-    if (unreadCount > 0) {
-      badge.textContent = unreadCount;
-      badge.style.display = 'flex';
-    } else {
-      badge.style.display = 'none';
-    }
-  }
-
-  list.innerHTML = notifications.map(n => {
-    const statusClass = n.type === 'candidacy' ? `status-${n.status}` : 'status-vote';
-    const readClass = n.read ? 'read' : '';
-    const date = new Date(n.timestamp);
-    const timeAgo = getTimeAgo(date);
-    
-    return `
-      <div class="notification-item ${statusClass} ${readClass}" data-id="${n.id}">
-        <div class="notification-content">
-          <div class="notification-title">${n.title}</div>
-          <div class="notification-message">${n.message}</div>
-          <div class="notification-time">${timeAgo}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  // Add click listeners to mark as read
-  list.querySelectorAll('.notification-item').forEach(item => {
-    item.addEventListener('click', () => {
-      const id = item.dataset.id;
-      markNotificationRead(id);
-      item.classList.add('read');
-      loadNotifications(); // Refresh to update badge count
+  function update() {
+    const now = new Date();
+    const manilaTime = now.toLocaleString('en-PH', {
+      timeZone: 'Asia/Manila',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
     });
-  });
-}
-
-function getTimeAgo(date) {
-  const seconds = Math.floor((new Date() - date) / 1000);
-  let interval = seconds / 31536000;
-
-  if (interval > 1) return Math.floor(interval) + ' years ago';
-  interval = seconds / 2592000;
-  if (interval > 1) return Math.floor(interval) + ' months ago';
-  interval = seconds / 86400;
-  if (interval > 1) return Math.floor(interval) + ' days ago';
-  interval = seconds / 3600;
-  if (interval > 1) return Math.floor(interval) + ' hours ago';
-  interval = seconds / 60;
-  if (interval > 1) return Math.floor(interval) + ' minutes ago';
-  return Math.floor(seconds) + ' seconds ago';
-}
-
-document.addEventListener('click', (event) => {
-  const container = document.querySelector('.notification-container');
-  if (container && !container.contains(event.target)) {
-    const dropdown = document.getElementById('notificationDropdown');
-    if (dropdown) {
-      dropdown.classList.remove('active');
-    }
+    timeEl.textContent = manilaTime;
   }
-});
 
-// Load notifications on page load
-setTimeout(() => {
-  loadNotifications();
-}, 500);
+  update();
+  setInterval(update, 1000);
+}
+
+async function fetchWeather() {
+  const weatherEl = document.getElementById('apiWeather');
+  if (!weatherEl) return;
+
+  try {
+    const response = await fetch('https://api.open-meteo.com/v1/forecast?latitude=10.3&longitude=123.9&current=temperature_2m,weathercode&timezone=Asia/Manila');
+    const data = await response.json();
+
+    if (data.current) {
+      const temp = Math.round(data.current.temperature_2m);
+      const weatherCodes = {
+        0: '☀️ Clear', 1: '🌤️ Mostly Clear', 2: '⛅ Partly Cloudy', 3: '☁️ Overcast',
+        45: '🌫️ Fog', 48: '🌫️ Freezing Fog', 51: '🌦️ Light Drizzle', 53: '🌦️ Drizzle',
+        55: '🌧️ Heavy Drizzle', 61: '🌧️ Light Rain', 63: '🌧️ Rain', 65: '🌧️ Heavy Rain',
+        71: '🌨️ Light Snow', 73: '🌨️ Snow', 75: '❄️ Heavy Snow', 80: '🌦️ Light Showers',
+        81: '🌧️ Showers', 82: '⛈️ Heavy Showers', 95: '⛈️ Thunderstorm', 96: '⛈️ Thunderstorm with Hail'
+      };
+      const weatherDesc = weatherCodes[data.current.weathercode] || 'Unknown';
+      weatherEl.textContent = `${temp}°C ${weatherDesc}`;
+    } else {
+      weatherEl.textContent = 'Unavailable';
+    }
+  } catch (err) {
+    console.error('Weather fetch error:', err);
+    weatherEl.textContent = 'Unavailable';
+  }
+}
+
+function checkPhilippineHoliday() {
+  const holidayEl = document.getElementById('apiHoliday');
+  if (!holidayEl) return;
+
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+
+  const holidays = {
+    '1-1': 'New Year\'s Day',
+    '2-25': 'EDSA People Power',
+    '4-9': 'Araw ng Kagitingan',
+    '5-1': 'Labor Day',
+    '6-12': 'Independence Day',
+    '8-21': 'Ninoy Aquino Day',
+    '11-1': 'All Saints\' Day',
+    '11-2': 'All Souls\' Day',
+    '12-25': 'Christmas Day',
+    '12-30': 'Rizal Day'
+  };
+
+  const key = `${month}-${day}`;
+  const holiday = holidays[key];
+
+  if (holiday) {
+    holidayEl.textContent = `🎉 ${holiday}`;
+    holidayEl.style.color = '#22c55e';
+  } else {
+    holidayEl.textContent = 'No holiday today';
+    holidayEl.style.color = '#506078';
+  }
+}
+
+// Initialize API data on page load
+if (document.getElementById('apiTime')) {
+  updateManilaTime();
+}
+if (document.getElementById('apiWeather')) {
+  fetchWeather();
+}
+if (document.getElementById('apiHoliday')) {
+  checkPhilippineHoliday();
+}
+
+
+

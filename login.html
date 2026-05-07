@@ -30,6 +30,12 @@
 
           <p id="loginStatus" class="feedback"></p>
 
+          <div id="loginCaptcha" style="margin-bottom: 1rem; padding: 0.75rem; background: #f3f4f6; border-radius: 8px; text-align: center;">
+            <div id="captchaTextDisplay" style="font-size: 1.25rem; font-weight: 700; color: #1e3a8a; letter-spacing: 0.25rem; margin-bottom: 0.5rem; font-family: monospace; background: #e5e7eb; padding: 0.5rem; border-radius: 6px; user-select: none;"></div>
+            <label for="captchaText" style="font-size: 0.9rem; color: #374151;">Type the text above:</label>
+            <input type="text" id="captchaText" placeholder="Enter text" style="margin-left: 0.5rem; padding: 0.5rem; border: 2px solid #d1d5db; border-radius: 6px; width: 100px;" />
+          </div>
+
           <button type="submit" class="btn-primary login-btn">Login</button>
         </form>
       </div>
@@ -49,8 +55,31 @@
       const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVjcHd2bGtqdm94anJ1bHVtY3l6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NzAxNTMxMSwiZXhwIjoyMDkyNTkxMzExfQ.Jj5jsI_aayOKU4_V1v6eyog9Ad_7BN6r1wR_ljIjPdg';
       const dbClient = window.supabase.createClient(supabaseUrl, supabaseKey);
 
+      // Generate random text captcha
+      let captchaText = '';
+      function generateTextCaptcha() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+        captchaText = '';
+        for (let i = 0; i < 6; i++) {
+          captchaText += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        document.getElementById('captchaTextDisplay').textContent = captchaText;
+      }
+      generateTextCaptcha();
+
       document.getElementById('loginForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+
+        // Verify text captcha
+        const userInput = document.getElementById('captchaText').value.trim();
+        if (userInput !== captchaText) {
+          document.getElementById('loginStatus').textContent = 'Incorrect captcha text.';
+          document.getElementById('loginStatus').className = 'feedback error';
+          document.getElementById('captchaText').value = '';
+          generateTextCaptcha();
+          return;
+        }
+
         const loginId = document.getElementById('name').value.trim();
         const loginPass = document.getElementById('idNumber').value;
         const statusEl = document.getElementById('loginStatus');
@@ -97,7 +126,8 @@
             if (voterUser) {
               sessionStorage.setItem('voter_session', JSON.stringify({
                 id: voterUser.student_id,
-                name: voterUser.name
+                name: voterUser.name,
+                program: voterUser.program
               }));
 
               document.getElementById('successModal').querySelector('h2').textContent = 'Voter Login Successful!';
@@ -107,9 +137,13 @@
               setTimeout(() => {
                 window.location.href = './index.html';
               }, 1500);
-              return;
+               return;
             }
           }
+
+          // Reset captcha after failed attempt
+          document.getElementById('captchaText').value = '';
+          generateTextCaptcha();
 
           // If neither matched
           statusEl.textContent = 'Invalid credentials. Please check your Name and ID Number.';

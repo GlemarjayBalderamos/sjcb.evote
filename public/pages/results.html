@@ -11,7 +11,7 @@
 </head>
 
 <body>
-    <header class="results-header-bar">
+    <header class="site-header">
         <div class="header-left">
             <img src="/favicon1.jpg" alt="SJCB Logo" class="header-logo" />
             <div class="header-title">
@@ -21,15 +21,25 @@
         </div>
         <div class="header-right">
             <span class="user-info" id="userInfo"></span>
-            <a href="../../login.html" class="btn-logout">Logout</a>
+            <a href="../../login.html" class="btn btn-primary">Logout</a>
         </div>
     </header>
 
             <div class="results-page">
         <section class="results-container">
-<div class="results-header">
+            <div class="results-header">
                 <h2>Election Results</h2>
                 <div class="results-actions">
+                    <select id="programFilter" onchange="filterCandidacyByProgram()">
+                        <option value="">All Programs</option>
+                        <option value="BSIT">BSIT</option>
+                        <option value="BSTM">BSTM</option>
+                        <option value="BSBA">BSBA</option>
+                        <option value="BEED">BEED</option>
+                        <option value="BSCRIM">BSCRIM</option>
+                        <option value="BSSW">BSSW</option>
+                        <option value="BSPSYC">BSPSYC</option>
+                    </select>
                     <button id="candidacyAppsBtn" class="btn btn-secondary">Candidacy Applications</button>
                     <button id="registerVoterBtn" class="btn btn-secondary">Register Voter</button>
                     <button id="resultsHistoryBtn" class="btn btn-secondary">Final Results</button>
@@ -37,12 +47,6 @@
                     <button id="reset" class="btn btn-danger">Reset</button>
                 </div>
             </div>
-            </div>
-
-            <!-- Leading Candidates Section -->
-            <div id="leadingCandidates" class="leading-candidates-section">
-                <h2>Leading Candidates</h2>
-                <div id="leadingCandidatesContent"></div>
             </div>
 
             <div id="resultsContent" class="results-grid"></div>
@@ -197,6 +201,12 @@
 
         document.getElementById('userInfo').textContent = session.name || session.email;
 
+        function filterCandidacyByProgram() {
+            loadCandidacyApplications();
+        }
+
+        let candidacyApplications = [];
+
         const STORAGE_KEYS = { votes: 'evote_school_votes', voters: 'evote_school_voters', logs: 'evote_school_logs' };
 
         const supabaseUrl = 'https://ucpwvlkjvoxjrulumcyz.supabase.co';
@@ -230,58 +240,6 @@
                  console.error('DB load audit logs error:', err);
              }
          }
-
-        // Function to load and display leading candidates
-        async function loadLeadingCandidates() {
-            try {
-                console.log('Loading leading candidates...');
-                const { data, error } = await dbClient
-                    .from('votes')
-                    .select('candidate_id, candidate_name, role')
-                    .order('candidate_id');
-                
-                if (error) {
-                    console.error('Failed to load votes for leading candidates:', error);
-                    return;
-                }
-                
-                if (data && data.length > 0) {
-                    // Count votes per candidate
-                    const voteCounts = {};
-                    data.forEach(vote => {
-                        const key = `${vote.candidate_id}-${vote.role}`;
-                        voteCounts[key] = (voteCounts[key] || 0) + 1;
-                    });
-                    
-                    // Get leading candidate per role
-                    const leadingByRole = {};
-                    data.forEach(vote => {
-                        const key = `${vote.candidate_id}-${vote.role}`;
-                        if (!leadingByRole[vote.role] || 
-                            voteCounts[key] > voteCounts[`${leadingByRole[vote.role].candidate_id}-${vote.role}`]) {
-                            leadingByRole[vote.role] = {
-                                candidate_id: vote.candidate_id,
-                                candidate_name: vote.candidate_name,
-                                vote_count: voteCounts[key]
-                            };
-                        }
-                    });
-                    
-                    // Display leading candidates
-                    const container = document.getElementById('leadingCandidatesContent');
-                    container.innerHTML = Object.values(leadingByRole).map(leader => `
-                        <div class="leading-candidate">
-                            <span class="candidate-name">${leader.candidate_name}</span>
-                            <span class="vote-count">${leader.vote_count} votes</span>
-                        </div>
-                    `).join('');
-                } else {
-                    document.getElementById('leadingCandidatesContent').innerHTML = '<p>No votes recorded yet.</p>';
-                }
-            } catch (err) {
-                console.error('Error loading leading candidates:', err);
-            }
-        }
 
         async function loadVotesFromDb() {
             try {
@@ -328,10 +286,6 @@
              // Step 3: Load audit logs
              await loadAuditLogsFromDb();
              console.log('Audit logs loaded');
-             
-             // Step 4: Load leading candidates
-             await loadLeadingCandidates();
-             console.log('Leading candidates loaded');
          }
 
         initData();
@@ -761,20 +715,42 @@
 
         // Candidacy Applications
         const candidacyAppsModal = document.getElementById('candidacyAppsModal');
-        let candidacyApplications = [];
 
         async function loadCandidacyApplications() {
             try {
-                const { data, error } = await dbClient
+                const programFilter = document.getElementById('programFilter').value;
+                
+                let query = dbClient
                     .from('candidacy_applications')
                     .select('*')
                     .order('submitted_at', { ascending: false });
 
-                if (error) {
-                    console.error('Failed to load applications:', error);
-                    candidacyApplications = [];
+                if (programFilter) {
+                    // Get all applications, then filter client-side
+                    const { data, error } = await dbClient
+                        .from('candidacy_applications')
+                        .select('*')
+                        .order('submitted_at', { ascending: false });
+                    
+                    if (error) {
+                        console.error('Failed to load applications:', error);
+                        candidacyApplications = [];
+                    } else {
+                        // Show: dept positions matching program + all school positions
+                        candidacyApplications = (data || []).filter(app => 
+                            (app.role_id && app.role_id.startsWith('dept-') && app.program === programFilter) ||
+                            (app.role_id && app.role_id.startsWith('school-'))
+                        );
+                    }
                 } else {
-                    candidacyApplications = data || [];
+                    const { data, error } = await query;
+                    
+                    if (error) {
+                        console.error('Failed to load applications:', error);
+                        candidacyApplications = [];
+                    } else {
+                        candidacyApplications = data || [];
+                    }
                 }
 
                 renderCandidacyApplications();
@@ -823,41 +799,75 @@
             }).join('');
         }
 
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                const r = Math.random() * 16 | 0;
+                const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
         async function acceptApplication(id) {
             try {
                 const app = candidacyApplications.find(a => a.id === id);
-                if (!app) return;
+                if (!app) {
+                    showErrorModal('Error', 'Application not found.');
+                    return;
+                }
 
+                console.log('Approving application:', app);
+
+                // Check if role_id exists
+                if (!app.role_id) {
+                    showErrorModal('Error', 'Application missing role_id. Please check the application data.');
+                    return;
+                }
+
+                // First insert candidate - generate UUID for id
+                const candidateInsert = {
+                    id: generateUUID(),
+                    name: app.name,
+                    student_id: app.student_id,
+                    role: app.role,
+                    role_id: app.role_id,
+                    platform: app.platform || ''
+                };
+                console.log('Inserting candidate:', candidateInsert);
+
+                const { data: candidateData, error: insertError } = await dbClient
+                    .from('candidates')
+                    .insert([candidateInsert])
+                    .select();
+
+                if (insertError) {
+                    console.error('Error adding candidate:', insertError);
+                    if (insertError.code === '23505') {
+                        showErrorModal('Duplicate', 'Candidate already exists.');
+                    } else {
+                        showErrorModal('Error', 'Failed to add candidate: ' + insertError.message);
+                    }
+                    return;
+                }
+
+                console.log('Candidate added successfully:', candidateData);
+
+                // Then update application status
                 const { error: updateError } = await dbClient
                     .from('candidacy_applications')
                     .update({ status: 'approved' })
                     .eq('id', id);
 
                 if (updateError) {
-                    showErrorModal('Error', 'Failed to update application.');
-                    return;
+                    console.error('Failed to update application status:', updateError);
                 }
 
-                const { error: insertError } = await dbClient
-                    .from('candidates')
-                    .insert([{
-                        name: app.name,
-                        role: app.role,
-                        role_id: app.role_id,
-                        platform: app.platform
-                    }]);
-
-                if (insertError && insertError.code !== '23505') {
-                    console.error('Error adding candidate:', insertError);
-                }
-
-                showSuccessModal('Application Approved', 'Candidate has been added.');
+                showSuccessModal('Application Approved', 'Candidate has been added successfully.');
                 loadCandidacyApplications();
                 await loadCandidatesFromDb();
                 renderResults();
             } catch (err) {
                 console.error('Accept error:', err);
-                showErrorModal('Error', 'An unexpected error occurred.');
+                showErrorModal('Error', 'An unexpected error occurred: ' + err.message);
             }
         }
 

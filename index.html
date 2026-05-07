@@ -64,7 +64,7 @@
          <div id="chatWidget" class="chat-widget">
            <div class="chat-header">
              <h3>Support Chat</h3>
-             <button id="toggleChat" class="chat-toggle">−</button>
+             <button id="toggleChat" class="chat-toggle" onclick="toggleChat()">−</button>
            </div>
            <div class="chat-messages" id="chatMessages">
              <div class="chat-message bot-message">
@@ -90,18 +90,8 @@
                 <p id="welcomeVoterId" style="margin: 0; font-weight: 600; color: #495057; font-size: 1rem;"></p>
               </div>
               
-              <div id="welcomeCaptchaSection" style="margin-bottom: 1.5rem; padding: 1.25rem; background: #ffffff; border-radius: 12px; border: 1px solid #e5e7eb; width: 100%; max-width: 400px;">
-                <h4 style="margin: 0 0 0.75rem; color: #374151; font-size: 1rem; text-align: left;">Verify you are human</h4>
-                <div class="captcha-problem" id="welcomeCaptchaProblem" style="font-size: 1.25rem; font-weight: 700; color: #1e3a8a; margin-bottom: 0.75rem; text-align: center; padding: 0.75rem; background: #f3f4f6; border-radius: 8px;"></div>
-                <div style="display: flex; gap: 0.75rem; align-items: center;">
-                  <input id="welcomeCaptchaInput" type="number" required placeholder="Enter answer" style="flex: 1; padding: 0.75rem; border: 2px solid #d1d5db; border-radius: 8px; font-size: 1rem;" />
-                  <button type="button" class="btn-primary" onclick="verifyWelcomeCaptcha()" style="padding: 0.75rem 1.5rem;">Verify</button>
-                </div>
-                <span id="welcomeCaptchaStatus" class="feedback" style="margin-top: 0.5rem; display: block; text-align: left; font-size: 0.9rem;"></span>
-              </div>
-              
-              <p style="text-align: center; color: #506078; margin-bottom: 1.5rem;">Click below to start voting</p>
-              <a href="./ballot.html" id="startVotingBtn" class="btn-primary start-voting-btn" style="text-decoration: none; width: 100%; max-width: 300px; text-align: center; font-size: 1.1rem; opacity: 0.5; pointer-events: none;">Start Voting</a>
+               <p style="text-align: center; color: #506078; margin-bottom: 1.5rem;">Click below to start voting</p>
+               <a href="./ballot.html" id="startVotingBtn" class="btn-primary start-voting-btn" style="text-decoration: none; width: 100%; max-width: 300px; text-align: center; font-size: 1.1rem;">Start Voting</a>
             </div>
           </section>
         </section>
@@ -116,12 +106,25 @@
               <label for="candidateName">Full Name</label>
               <input type="text" id="candidateName" required placeholder="Enter your full name" />
             </div>
-            <div class="form-group">
-              <label for="candidateStudentId">Student ID</label>
-              <input type="text" id="candidateStudentId" required placeholder="Enter your student ID" />
-            </div>
-            <div class="form-group">
-              <label for="candidatePosition">Position</label>
+              <div class="form-group">
+                <label for="candidateStudentId">Student ID</label>
+                <input type="text" id="candidateStudentId" required placeholder="Enter your student ID" />
+              </div>
+              <div class="form-group">
+                <label for="candidateProgram">Program</label>
+                <select id="candidateProgram" required>
+                  <option value="">Select Program</option>
+                  <option value="BSIT">BSIT</option>
+                  <option value="BSTM">BSTM</option>
+                  <option value="BSBA">BSBA</option>
+                  <option value="BEED">BEED</option>
+                  <option value="BSCRIM">BSCRIM</option>
+                  <option value="BSSW">BSSW</option>
+                  <option value="BSPSYC">BSPSYC</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="candidatePosition">Position</label>
               <select id="candidatePosition" required>
                 <option value="">Select a position</option>
                 <option value="dept-governor">Department Governor</option>
@@ -182,112 +185,18 @@
 
     <script src="./script.js"></script>
     <script>
-      let currentVoterId = null;
-      
-      // Generate a simple math captcha
-      function generateWelcomeCaptcha() {
-        const num1 = Math.floor(Math.random() * 10) + 1;
-        const num2 = Math.floor(Math.random() * 10) + 1;
-        const operations = ['+', '-', '×'];
-        const operation = operations[Math.floor(Math.random() * operations.length)];
-        
-        let answer;
-        let problem;
-        
-        switch(operation) {
-          case '+':
-            answer = num1 + num2;
-            problem = `${num1} + ${num2} = ?`;
-            break;
-          case '-':
-            const larger = Math.max(num1, num2);
-            const smaller = Math.min(num1, num2);
-            answer = larger - smaller;
-            problem = `${larger} - ${smaller} = ?`;
-            break;
-          case '×':
-            answer = num1 * num2;
-            problem = `${num1} × ${num2} = ?`;
-            break;
-        }
-        
-        localStorage.setItem('welcome_captcha_answer', answer.toString());
-        document.getElementById('welcomeCaptchaProblem').textContent = problem;
-        
-        return answer;
-      }
-      
-      function verifyWelcomeCaptcha() {
-        const captchaInput = document.getElementById('welcomeCaptchaInput');
-        const captchaStatus = document.getElementById('welcomeCaptchaStatus');
-        const startVotingBtn = document.getElementById('startVotingBtn');
-        
-        const userAnswer = captchaInput.value.trim();
-        const storedAnswer = localStorage.getItem('welcome_captcha_answer');
-        
-        if (!userAnswer) {
-          captchaStatus.textContent = 'Please enter your answer.';
-          captchaStatus.className = 'feedback error';
-          return;
-        }
-        
-        if (!storedAnswer) {
-          captchaStatus.textContent = 'CAPTCHA expired. Generating new one...';
-          captchaStatus.className = 'feedback error';
-          setTimeout(generateWelcomeCaptcha, 1000);
-          return;
-        }
-        
-        if (parseInt(userAnswer, 10) === parseInt(storedAnswer, 10)) {
-          captchaStatus.textContent = 'CAPTCHA verified!';
-          captchaStatus.className = 'feedback';
-          
-          if (currentVoterId) {
-            localStorage.setItem(`captcha_verified_${currentVoterId}`, 'true');
-          }
-          
-          startVotingBtn.style.opacity = '1';
-          startVotingBtn.style.pointerEvents = 'auto';
-          startVotingBtn.style.background = 'linear-gradient(135deg, #498433 0%, #2d5a22 100%)';
-          
-          setTimeout(() => {
-            document.getElementById('welcomeCaptchaSection').style.display = 'none';
-          }, 1500);
-        } else {
-          captchaStatus.textContent = 'Incorrect answer. Please try again.';
-          captchaStatus.className = 'feedback error';
-          generateWelcomeCaptcha();
-          captchaInput.value = '';
-        }
-      }
-      
       // Initialize voter session data
       setTimeout(() => {
         const sessionStr = sessionStorage.getItem('voter_session');
         if (sessionStr) {
           try {
             const voter = JSON.parse(sessionStr);
-            currentVoterId = voter.id;
-            
+
             // Display welcome voter info
             const welcomeVoterName = document.getElementById('welcomeVoterName');
             const welcomeVoterId = document.getElementById('welcomeVoterId');
             if (welcomeVoterName) welcomeVoterName.textContent = voter.name;
             if (welcomeVoterId) welcomeVoterId.textContent = voter.id;
-            
-            // Check if captcha already verified
-            if (localStorage.getItem(`captcha_verified_${voter.id}`) === 'true') {
-              const startVotingBtn = document.getElementById('startVotingBtn');
-              const welcomeCaptchaSection = document.getElementById('welcomeCaptchaSection');
-              
-              startVotingBtn.style.opacity = '1';
-              startVotingBtn.style.pointerEvents = 'auto';
-              startVotingBtn.style.background = 'linear-gradient(135deg, #498433 0%, #2d5a22 100%)';
-              
-              welcomeCaptchaSection.style.display = 'none';
-            } else {
-              generateWelcomeCaptcha();
-            }
           } catch (e) {
             console.error('Failed to parse voter session', e);
           }
