@@ -59,11 +59,11 @@
          </section>
          
          <!-- Chat Support Widget -->
-         <div id="chatWidget" class="chat-widget">
-           <div class="chat-header">
-             <h3>Support Chat</h3>
-             <button id="toggleChat" class="chat-toggle">−</button>
-           </div>
+          <div id="chatWidget" class="chat-widget">
+            <div class="chat-header" onclick="toggleChat(event)">
+              <h3>Support Chat</h3>
+              <button id="toggleChat" class="chat-toggle" onclick="toggleChat(event)">−</button>
+            </div>
            <div class="chat-messages" id="chatMessages">
              <div class="chat-message bot-message">
                Hello! How can I assist you with the voting process today?
@@ -125,6 +125,10 @@
             <div class="form-group">
               <label for="candidateStudentId">Student ID</label>
               <input type="text" id="candidateStudentId" required placeholder="Enter your student ID" />
+            </div>
+            <div class="form-group">
+              <label for="candidateProgram">Program</label>
+              <input type="text" id="candidateProgram" readonly style="background: #f3f4f6; cursor: not-allowed;" />
             </div>
             <div class="form-group">
               <label for="candidatePosition">Position</label>

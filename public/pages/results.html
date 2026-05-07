@@ -201,8 +201,19 @@
 
         document.getElementById('userInfo').textContent = session.name || session.email;
 
-        function filterCandidacyByProgram() {
-            loadCandidacyApplications();
+        async function filterCandidacyByProgram() {
+            const programFilter = document.getElementById('programFilter').value;
+            await loadCandidatesFromDb(programFilter);
+            await loadCandidacyApplications();
+
+            // Only load all votes if no program filter (show all votes)
+            if (!programFilter) {
+                await loadVotesFromDb();
+            } else {
+                // Clear vote display for filtered program view
+                const voterCount = document.getElementById('voterCount');
+                if (voterCount) voterCount.textContent = 'Filtered view';
+            }
         }
 
         let candidacyApplications = [];
@@ -274,18 +285,22 @@
 
         async function initData() {
              console.log('Initializing data...');
-             
+
              // Step 1: Load candidates
              await loadCandidatesFromDb();
              console.log('Candidates loaded, ELECTION_POSITIONS:', ELECTION_POSITIONS);
-             
+
              // Step 2: Load votes
              await loadVotesFromDb();
              console.log('Votes loaded');
-             
+
              // Step 3: Load audit logs
              await loadAuditLogsFromDb();
              console.log('Audit logs loaded');
+
+             // Step 4: Load candidacy applications
+             await loadCandidacyApplications();
+             console.log('Candidacy applications loaded');
          }
 
         initData();
@@ -336,11 +351,18 @@
             'school-sports-coordinator': 'School Sports Coordinator'
         };
 
-        async function loadCandidatesFromDb() {
+        async function loadCandidatesFromDb(programFilter) {
             try {
-                const { data, error } = await dbClient
+                let query = dbClient
                     .from('candidates')
                     .select('*');
+
+                // If program filter is set, ONLY query for candidates with that program
+                if (programFilter) {
+                    query = query.eq('program', programFilter);
+                }
+
+                const { data, error } = await query;
 
                 if (error) {
                     console.error('Failed to load candidates from DB:', error);
@@ -349,7 +371,7 @@
 
                 if (data && data.length > 0) {
                     const positionMap = {};
-                    
+
                     data.forEach(row => {
                         const roleId = row.role_id;
                         if (!positionMap[roleId]) {
@@ -368,7 +390,15 @@
                     });
 
                     ELECTION_POSITIONS = Object.values(positionMap).sort((a, b) => a.order - b.order);
+                    console.log('ELECTION_POSITIONS after filter:', ELECTION_POSITIONS);
                     renderResults();
+                } else {
+                    // No candidates found for this program - show empty
+                    ELECTION_POSITIONS = [];
+                    const resultsContent = document.getElementById('resultsContent');
+                    if (resultsContent) {
+                        resultsContent.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No candidates found for this program.</p>';
+                    }
                 }
             } catch (err) {
                 console.error('DB load candidates error:', err);
@@ -719,38 +749,24 @@
         async function loadCandidacyApplications() {
             try {
                 const programFilter = document.getElementById('programFilter').value;
-                
+
                 let query = dbClient
                     .from('candidacy_applications')
                     .select('*')
                     .order('submitted_at', { ascending: false });
 
+                // If program filter is set, ONLY query for applications with that program
                 if (programFilter) {
-                    // Get all applications, then filter client-side
-                    const { data, error } = await dbClient
-                        .from('candidacy_applications')
-                        .select('*')
-                        .order('submitted_at', { ascending: false });
-                    
-                    if (error) {
-                        console.error('Failed to load applications:', error);
-                        candidacyApplications = [];
-                    } else {
-                        // Show: dept positions matching program + all school positions
-                        candidacyApplications = (data || []).filter(app => 
-                            (app.role_id && app.role_id.startsWith('dept-') && app.program === programFilter) ||
-                            (app.role_id && app.role_id.startsWith('school-'))
-                        );
-                    }
+                    query = query.eq('program', programFilter);
+                }
+
+                const { data, error } = await query;
+
+                if (error) {
+                    console.error('Failed to load applications:', error);
+                    candidacyApplications = [];
                 } else {
-                    const { data, error } = await query;
-                    
-                    if (error) {
-                        console.error('Failed to load applications:', error);
-                        candidacyApplications = [];
-                    } else {
-                        candidacyApplications = data || [];
-                    }
+                    candidacyApplications = data || [];
                 }
 
                 renderCandidacyApplications();
@@ -830,7 +846,8 @@
                     student_id: app.student_id,
                     role: app.role,
                     role_id: app.role_id,
-                    platform: app.platform || ''
+                    platform: app.platform || '',
+                    program: app.program || null
                 };
                 console.log('Inserting candidate:', candidateInsert);
 

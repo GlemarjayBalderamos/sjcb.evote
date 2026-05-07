@@ -61,11 +61,11 @@
          </section>
          
          <!-- Chat Support Widget -->
-         <div id="chatWidget" class="chat-widget">
-           <div class="chat-header">
-             <h3>Support Chat</h3>
-             <button id="toggleChat" class="chat-toggle" onclick="toggleChat()">−</button>
-           </div>
+          <div id="chatWidget" class="chat-widget">
+            <div class="chat-header" onclick="toggleChat(event)">
+              <h3>Support Chat</h3>
+              <button id="toggleChat" class="chat-toggle" onclick="toggleChat(event)">−</button>
+            </div>
            <div class="chat-messages" id="chatMessages">
              <div class="chat-message bot-message">
                Hello! How can I assist you with the voting process today?
